@@ -1,19 +1,13 @@
-import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const GIT_ROOT_TIMEOUT_MS = 300;
-
-export interface GitExecOptions {
-  cwd: string;
-  timeout: number;
-  encoding: 'utf8';
-  windowsHide: boolean;
-  shell: false;
-  stdio: ['ignore', 'pipe', 'ignore'];
+/** File reads used to find a repository. Tests pass a fake. No git process. */
+export interface GitLookup {
+  exists(file: string): boolean;
+  isDirectory(file: string): boolean;
+  readFile(file: string): string;
 }
-
-export type GitExec = (file: string, args: readonly string[], opts: GitExecOptions) => string;
 
 export interface ExpandOptions {
   home?: string;
@@ -124,43 +118,85 @@ export function userConfigPath(dir = userConfigDir()): string {
   return path.join(dir, 'config.json');
 }
 
-function defaultGit(file: string, args: readonly string[], opts: GitExecOptions): string {
-  return execFileSync(file, args, opts);
+function realGitFs(): GitLookup {
+  return {
+    exists(file: string): boolean {
+      try {
+        return existsSync(file);
+      } catch {
+        return false;
+      }
+    },
+    isDirectory(file: string): boolean {
+      try {
+        return statSync(file).isDirectory();
+      } catch {
+        return false;
+      }
+    },
+    readFile(file: string): string {
+      return readFileSync(file, 'utf8');
+    },
+  };
 }
 
-/** Current branch, or undefined when git is missing, detached, slow, or this is not a repository. */
-export function currentBranch(cwd: string, deps?: { execFile?: GitExec }): string | undefined {
-  const execFile = deps?.execFile ?? defaultGit;
+function gitFs(deps?: { fs?: GitLookup }): GitLookup {
+  return deps?.fs ?? realGitFs();
+}
+
+/** First directory at or above `cwd` with a `.git` file or directory, otherwise `cwd`. */
+export function findProjectRoot(cwd: string, deps?: { fs?: GitLookup }): string {
+  const fs = gitFs(deps);
+  let dir = path.resolve(cwd);
+  const seen = new Set<string>();
+  while (!seen.has(dir)) {
+    seen.add(dir);
+    try {
+      if (fs.exists(path.join(dir, '.git'))) return dir;
+    } catch {
+      // Keep walking. A single unreadable directory is not a repository.
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(cwd);
+}
+
+function branchFromHead(text: string): string | undefined {
+  const line = text.split(/\r?\n/, 1)[0]?.trim() ?? '';
+  const match = /^ref:\s*refs\/heads\/(\S+)$/.exec(line);
+  return match?.[1];
+}
+
+/** Follow `gitdir:` in a worktree or submodule `.git` file. */
+function gitDirOf(gitPath: string, fs: GitLookup): string | undefined {
+  if (fs.isDirectory(gitPath)) return gitPath;
+  const text = fs.readFile(gitPath);
+  const line = text
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .find((item) => item.toLowerCase().startsWith('gitdir:'));
+  if (!line) return undefined;
+  const target = line.slice('gitdir:'.length).trim();
+  if (!target) return undefined;
+  return path.normalize(path.isAbsolute(target) ? target : path.resolve(path.dirname(gitPath), target));
+}
+
+/**
+ * Current branch from `.git/HEAD`, or undefined when this is not a repository,
+ * HEAD is detached, or the git files cannot be read. Does not start git.
+ */
+export function currentBranch(cwd: string, deps?: { fs?: GitLookup }): string | undefined {
+  const fs = gitFs(deps);
   try {
-    const out = execFile('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-      cwd,
-      timeout: GIT_ROOT_TIMEOUT_MS,
-      encoding: 'utf8',
-      windowsHide: true,
-      shell: false,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    if (!out || out === 'HEAD') return undefined;
-    return out;
+    const root = findProjectRoot(cwd, { fs });
+    const gitPath = path.join(root, '.git');
+    if (!fs.exists(gitPath)) return undefined;
+    const gitDir = gitDirOf(gitPath, fs);
+    if (!gitDir) return undefined;
+    return branchFromHead(fs.readFile(path.join(gitDir, 'HEAD')));
   } catch {
     return undefined;
-  }
-}
-
-/** Git top-level of `cwd`, or `cwd` when git is missing, slow, or this is not a repository. */
-export function findProjectRoot(cwd: string, deps?: { execFile?: GitExec }): string {
-  const execFile = deps?.execFile ?? defaultGit;
-  try {
-    const out = execFile('git', ['rev-parse', '--show-toplevel'], {
-      cwd,
-      timeout: GIT_ROOT_TIMEOUT_MS,
-      encoding: 'utf8',
-      windowsHide: true,
-      shell: false,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return out ? path.normalize(out) : path.resolve(cwd);
-  } catch {
-    return path.resolve(cwd);
   }
 }

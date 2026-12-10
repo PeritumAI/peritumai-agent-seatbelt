@@ -188,11 +188,12 @@ function considerCustom(rule: CustomRule, index: number, subject: Subject, snaps
 }
 
 function ruleContext(event: AgentEvent, ctx: DecideContext): RuleCtx {
-  return {
+  let known = false;
+  let value: string | undefined;
+  const out: RuleCtx = {
     cwd: event.cwd,
     projectRoot: ctx.projectRoot,
     home: os.homedir(),
-    branch: branchOf(ctx),
     fileExists(file: string): boolean {
       try {
         return ctx.fileExists ? ctx.fileExists(file) : existsSync(file);
@@ -201,6 +202,19 @@ function ruleContext(event: AgentEvent, ctx: DecideContext): RuleCtx {
       }
     },
   };
+  // Git rules read this. Other commands never touch HEAD.
+  Object.defineProperty(out, 'branch', {
+    enumerable: true,
+    configurable: true,
+    get(): string | undefined {
+      if (!known) {
+        known = true;
+        value = branchOf(ctx);
+      }
+      return value;
+    },
+  });
+  return out;
 }
 
 function branchOf(ctx: DecideContext): string | undefined {

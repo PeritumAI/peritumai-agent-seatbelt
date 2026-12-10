@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  GIT_ROOT_TIMEOUT_MS,
+  currentBranch,
   expandUserPath,
   findProjectRoot,
   isInside,
@@ -84,40 +84,65 @@ describe('project and user locations', () => {
   });
 });
 
-describe('findProjectRoot', () => {
-  it('calls git rev-parse with a 300ms timeout and no shell', () => {
-    const execFile = vi.fn(() => 'C:\\repo\n');
-    expect(findProjectRoot('C:\\work', { execFile })).toBe(path.normalize('C:\\repo'));
-    expect(GIT_ROOT_TIMEOUT_MS).toBe(300);
-    expect(execFile).toHaveBeenCalledWith(
-      'git',
-      ['rev-parse', '--show-toplevel'],
-      expect.objectContaining({ cwd: 'C:\\work', timeout: 300, shell: false }),
-    );
-  });
+function writeGit(dir: string, head: string): void {
+  mkdirSync(path.join(dir, '.git'));
+  writeFileSync(path.join(dir, '.git', 'HEAD'), head);
+}
 
-  it('falls back to cwd when git fails', () => {
-    const execFile = vi.fn(() => {
-      throw new Error('timeout');
-    });
-    expect(findProjectRoot('C:\\work', { execFile })).toBe(path.resolve('C:\\work'));
-  });
-
-  it('uses the git top-level of a real repository and cwd otherwise', () => {
+describe('findProjectRoot and currentBranch', () => {
+  it('reads a hand-built .git directory and does not start git', () => {
+    const source = readFileSync(fileURLToPath(new URL('../../src/engine/paths.ts', import.meta.url)), 'utf8');
+    expect(source).not.toContain('execFile');
+    expect(source).not.toContain('child_process');
     const repo = mkdtempSync(path.join(tmpdir(), 'seatbelt-git-'));
     temps.push(repo);
-    execFileSync('git', ['init'], { cwd: repo, stdio: 'ignore', windowsHide: true });
+    writeGit(repo, 'ref: refs/heads/main\n');
     const sub = path.join(repo, 'sub');
     mkdirSync(sub);
-    let found = findProjectRoot(sub);
-    // Git shares the machine with the rest of the suite. The 300 ms budget can miss once.
-    for (let attempt = 0; attempt < 2 && path.resolve(found) !== path.resolve(repo); attempt += 1) {
-      found = findProjectRoot(sub);
-    }
-    expect(path.resolve(found)).toBe(path.resolve(repo));
+    expect(path.resolve(findProjectRoot(sub))).toBe(path.resolve(repo));
+    expect(currentBranch(sub)).toBe('main');
+  });
 
+  it('follows a worktree .git file', () => {
+    const repo = mkdtempSync(path.join(tmpdir(), 'seatbelt-wt-'));
+    temps.push(repo);
+    const gitdir = path.join(repo, 'gitdir');
+    mkdirSync(gitdir);
+    writeFileSync(path.join(gitdir, 'HEAD'), 'ref: refs/heads/feature/x\n');
+    const wt = path.join(repo, 'wt');
+    mkdirSync(wt);
+    const pointer = path.relative(wt, gitdir).split(path.sep).join('/');
+    writeFileSync(path.join(wt, '.git'), `gitdir: ${pointer}\n`);
+    const nested = path.join(wt, 'src');
+    mkdirSync(nested);
+    expect(path.resolve(findProjectRoot(nested))).toBe(path.resolve(wt));
+    expect(currentBranch(nested)).toBe('feature/x');
+  });
+
+  it('treats a detached HEAD as an unknown branch', () => {
+    const repo = mkdtempSync(path.join(tmpdir(), 'seatbelt-detach-'));
+    temps.push(repo);
+    writeGit(repo, '0123456789abcdef0123456789abcdef01234567\n');
+    expect(path.resolve(findProjectRoot(repo))).toBe(path.resolve(repo));
+    expect(currentBranch(repo)).toBeUndefined();
+  });
+
+  it('uses cwd when there is no .git entry', () => {
     const plain = mkdtempSync(path.join(tmpdir(), 'seatbelt-plain-'));
     temps.push(plain);
     expect(path.resolve(findProjectRoot(plain))).toBe(path.resolve(plain));
+    expect(currentBranch(plain)).toBeUndefined();
+  });
+
+  it('uses an injected lookup when git files are unreadable', () => {
+    const fs = {
+      exists: () => true,
+      isDirectory: () => true,
+      readFile: () => {
+        throw new Error('unreadable');
+      },
+    };
+    expect(path.resolve(findProjectRoot('C:\\work', { fs }))).toBe(path.resolve('C:\\work'));
+    expect(currentBranch('C:\\work', { fs })).toBeUndefined();
   });
 });

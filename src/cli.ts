@@ -67,7 +67,7 @@ function dispatch(argv: string[], io: Io): number {
     const requested = typeof parsed.flags.tool === 'string' ? parsed.flags.tool : 'Bash';
     const lower = requested.toLowerCase();
     const tool = lower === 'mcp' ? command : requested;
-    const branch = typeof parsed.flags.branch === 'string' ? parsed.flags.branch : currentBranch(cwd);
+    const branch = typeof parsed.flags.branch === 'string' ? parsed.flags.branch : () => currentBranch(cwd);
     const projectRoot = findProjectRoot(cwd);
     const loaded = loadRules({ projectRoot });
     for (const warning of loaded.warnings) io.stderr.write(`${warning}\n`);

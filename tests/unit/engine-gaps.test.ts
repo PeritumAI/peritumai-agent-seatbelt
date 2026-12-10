@@ -127,16 +127,58 @@ describe('rule families outside the main table', () => {
     expect(decision.ruleIds).toContain('SB-PARSE');
   });
 
-  it('reads the current branch and treats a detached head as unknown', () => {
-    expect(currentBranch('/p', { execFile: () => 'feature\n' })).toBe('feature');
-    expect(currentBranch('/p', { execFile: () => 'HEAD\n' })).toBeUndefined();
+  it('reads the current branch from injected git files', () => {
+    const root = path.resolve('/p');
+    const git = path.join(root, '.git');
+    const head = path.join(git, 'HEAD');
+    const files = new Map<string, string>([[head, 'ref: refs/heads/feature\n']]);
+    const fs = {
+      exists: (file: string) => file === git || files.has(file),
+      isDirectory: (file: string) => file === git,
+      readFile: (file: string) => {
+        const text = files.get(file);
+        if (text === undefined) throw new Error('missing');
+        return text;
+      },
+    };
+    expect(currentBranch(root, { fs })).toBe('feature');
+    files.set(head, 'ref: refs/tags/v1\n');
+    expect(currentBranch(root, { fs })).toBeUndefined();
     expect(
-      currentBranch('/p', {
-        execFile: () => {
-          throw new Error('no git');
+      currentBranch(root, {
+        fs: {
+          exists: () => false,
+          isDirectory: () => false,
+          readFile: () => {
+            throw new Error('no git');
+          },
         },
       }),
     ).toBeUndefined();
+  });
+
+  it('reads the branch only when a force-push rule needs it', () => {
+    let calls = 0;
+    const branch = (): string => {
+      calls += 1;
+      return 'main';
+    };
+    const ctx = { projectRoot: '/p', branch, fileExists: () => false, blackBox: true };
+    const base = {
+      agent: 'claude-code',
+      sessionId: 'gap',
+      cwd: '/p',
+      kind: 'pre_tool' as const,
+      tool: 'Bash',
+      raw: {},
+    };
+    expect(decide({ ...base, input: { command: 'ls' } }, rules, ctx).decision).toBe('none');
+    expect(calls).toBe(0);
+    expect(decide({ ...base, input: { command: 'git push origin feat/x' } }, rules, ctx).decision).toBe('none');
+    expect(calls).toBe(0);
+    const forced = decide({ ...base, input: { command: 'git push -f' } }, rules, ctx);
+    expect(forced.ruleIds).toContain('SB-GIT-FORCE-MAIN');
+    expect(calls).toBe(1);
   });
 });
 

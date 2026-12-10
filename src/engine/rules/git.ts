@@ -79,10 +79,15 @@ function forcePush(cmd: Cmd, ctx: RuleCtx, patterns: string[]): ForceHit | null 
   const specs = positionals[0] && (positionals[0].includes(':') || positionals[0].startsWith('+') || positionals[0].startsWith('refs/'))
     ? positionals
     : positionals.slice(1);
+  const forced =
+    flags.has('f') ||
+    flags.has('force') ||
+    flags.has('force-with-lease') ||
+    flags.has('mirror') ||
+    specs.some((spec) => spec.startsWith('+'));
+  if (!forced) return null;
   const parsed = specs.map((spec) => refspec(spec, ctx.branch));
   if (parsed.some((item) => item.del)) return null;
-  const forced = flags.has('f') || flags.has('force') || flags.has('force-with-lease') || flags.has('mirror') || parsed.some((item) => item.force);
-  if (!forced && !flags.has('mirror')) return null;
   if (flags.has('mirror') || flags.has('all')) return { dest: ctx.branch || 'all', protected: true };
   const dests = parsed.map((item) => item.dest).filter((dest) => dest.length > 0);
   const dest = dests[dests.length - 1] ?? ctx.branch ?? '';
