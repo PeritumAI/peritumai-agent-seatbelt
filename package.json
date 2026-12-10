@@ -1,0 +1,57 @@
+{
+  "name": "@peritumai/seatbelt",
+  "version": "0.1.0",
+  "description": "A seatbelt for AI coding agents: blocks the commands you'd never want an agent to run.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Danilo Stojković",
+  "keywords": [
+    "claude-code",
+    "cursor",
+    "ai-agent",
+    "coding-agent",
+    "safety",
+    "hooks",
+    "guardrails"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PeritumAI/peritumai-agent-seatbelt.git"
+  },
+  "bin": {
+    "seatbelt": "dist/cli.js",
+    "pai-seatbelt": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "content",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "npm run build && vitest run",
+    "lint": "eslint . && tsc --noEmit",
+    "docs:rules": "node scripts/rules-doc.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "tsup": "9.0.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

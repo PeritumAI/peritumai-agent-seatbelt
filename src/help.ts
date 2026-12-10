@@ -1,0 +1,52 @@
+/** Exact limits text from docs/06-CONTENT-GUIDE.md. */
+export const LIMITS =
+  "Seatbelt checks the commands and file actions an agent reports through its hooks. It catches common dangerous patterns, not every possible one, and it can't stop actions the agent takes outside its hooks. For a record of everything the agent did and a 7-day trash, use PeritumAI Agent Black Box.";
+
+const USAGE: Record<string, string> = {
+  '': `Usage: seatbelt <command> [options]
+
+${LIMITS}
+
+Commands:
+  init        Install pre-action hooks
+  hook        Answer an agent hook
+  rules       List rules or dry-run a command
+  log         Show recent blocks and asks
+  status      Show hooks, fingerprint and the last block
+  uninstall   Remove Seatbelt's hook entries
+
+Options:
+  --help      Show help
+  --version   Show the version`,
+  init: `Usage: seatbelt init [--claude] [--cursor] [--user] [--yes] [--strict]
+
+Add a pre-action hook so Seatbelt can stop the most dangerous commands before the agent runs them. Nothing leaves this computer. --strict is recorded for Phase 3 (onFailure / failClosed).`,
+  hook: `Usage: seatbelt hook <agent>
+
+Called by the agent. Not interactive. Prints a decision only when one is needed.`,
+  rules: `Usage: seatbelt rules <list|test> [options]
+
+  list [--json]                 Show the rules
+  test "<command>" [--tool]     Dry-run a command (Phase 2)`,
+  'rules list': `Usage: seatbelt rules list [--json]
+
+Print id, tool, action, severity and title.`,
+  'rules test': `Usage: seatbelt rules test "<command>" [--tool Bash] [--cwd path] [--branch name]
+
+Dry-run is not available yet.`,
+  log: `Usage: seatbelt log [--since 2h] [--json]
+
+Show recent blocks and asks.`,
+  status: `Usage: seatbelt status
+
+Show whether hooks are installed, the fingerprint, the rules version and the last block.`,
+  uninstall: `Usage: seatbelt uninstall [--user] [--yes]
+
+Remove only Seatbelt's hook entries.`,
+};
+
+export function helpText(command: string[]): string {
+  const key = command.join(' ');
+  const body = USAGE[key] ?? USAGE[''];
+  return `@peritumai/seatbelt — blocks common dangerous commands\n\n${body}\n`;
+}
