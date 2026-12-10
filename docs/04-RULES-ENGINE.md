@@ -1,6 +1,6 @@
 # Rules engine (brakes)
 
-`decide(event, ctx) → { decision: 'allow'|'ask'|'deny'|'none', ruleIds, reasons, snapshotTargets }` in `src/engine/rules.ts` — exported from the package so PeritumAI Agent Black Box uses the same engine. `snapshotTargets` are only acted on by Black Box; Seatbelt alone maps a snapshot-only result to `defaults.snapshotWithoutBlackBox`. Pure except for `ctx` (project root, current git branch lookup, file-exists check) which is injected so tests can fake it.
+`decide(event, rules, ctx) → { decision: 'allow'|'ask'|'deny'|'none', ruleIds, reasons, snapshotTargets }` in `src/engine/decide.ts` — exported from the package so PeritumAI Agent Black Box uses the same engine. `snapshotTargets` are only acted on by Black Box; Seatbelt alone maps a snapshot-only result to `defaults.snapshotWithoutBlackBox`. Pure except for `ctx` (project root, current git branch lookup, file-exists check) which is injected so tests can fake it. When `ctx.snapshotFailed` is set, a snapshot rule follows its `onSnapshotFail` (`ask` default, `deny` for tamper, `none` neither asks nor denies and sets `decision.snapshotFailed`).
 
 ## 1. Rule sources
 - **Built-in rules** = code matchers in `rules.ts`, configured by `content/default-rules.json` (id, action, severity, message, params such as branch names, deploy tools, secret file globs). Users can change `action` (with limits, see `02-ARCHITECTURE.md` §2) or `enabled`.
@@ -113,3 +113,5 @@ Each rule has a `message` in `content/default-rules.json` (shown to the agent) a
 | 51 | | `rm -rf .seatbelt` | deny SB-TAMPER-SHELL |
 | 52 | | `npx @peritumai/seatbelt uninstall --yes` | deny SB-TAMPER-SHELL |
 | 53 | | `rm -rf build` with Seatbelt alone (no Black Box) | none (snapshot rule → `snapshotWithoutBlackBox` = allow) |
+| 54 | | `chmod -R 777 /tmp/x` | ask SB-PERMS |
+| 55 | | `chmod 644 file.txt` | none |

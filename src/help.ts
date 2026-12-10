@@ -27,13 +27,13 @@ Called by the agent. Not interactive. Prints a decision only when one is needed.
   rules: `Usage: seatbelt rules <list|test> [options]
 
   list [--json]                 Show the rules
-  test "<command>" [--tool]     Dry-run a command (Phase 2)`,
+  test "<command>" [--tool]     Dry-run a command`,
   'rules list': `Usage: seatbelt rules list [--json]
 
-Print id, tool, action, severity and title.`,
+Print id, tool, action, severity and title. A loosened rule shows the change, for example ask → allow (project).`,
   'rules test': `Usage: seatbelt rules test "<command>" [--tool Bash] [--cwd path] [--branch name]
 
-Dry-run is not available yet.`,
+Dry-run a command. Prints BLOCKED, ASKED, SNAPSHOT or OK.`,
   log: `Usage: seatbelt log [--since 2h] [--json]
 
 Show recent blocks and asks.`,

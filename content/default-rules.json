@@ -2,7 +2,7 @@
   "rulesVersion": "1.0.0",
   "updated": "2026-12-01",
   "license": "Apache-2.0",
-  "note": "Built-in brake rules of PeritumAI Agent Seatbelt. Matching logic lives in src/engine/rules.ts per rule id; this file holds actions, messages and parameters. 'snapshot' actions only take effect when PeritumAI Agent Black Box is installed (it copies files to its 7-day trash and shows the rule's message); Seatbelt alone treats them as defaults.snapshotWithoutBlackBox ('allow' = normal agent permissions). Users may change action/enabled in their config within the limits in docs/02-ARCHITECTURE.md.",
+  "note": "Built-in brake rules of PeritumAI Agent Seatbelt. Matching logic lives in src/engine/decide.ts and src/engine/rules/ per rule id; this file holds actions, messages and parameters. 'snapshot' actions only take effect when PeritumAI Agent Black Box is installed (it copies files to its 7-day trash and shows the rule's message); Seatbelt alone treats them as defaults.snapshotWithoutBlackBox ('allow' = normal agent permissions). Users may change action/enabled in their config within the limits in docs/02-ARCHITECTURE.md.",
   "defaults": {
     "maxInputChars": 4000,
     "snapshotWithoutBlackBox": "allow",
@@ -43,7 +43,6 @@
           "venv",
           "__pycache__",
           "dist",
-          "build",
           ".next",
           ".turbo",
           "target",

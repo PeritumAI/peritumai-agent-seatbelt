@@ -2,17 +2,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readContentText } from '../bundled.js';
 import { projectConfigPath, userConfigPath } from './paths.js';
 import {
+  actionRank,
   actionRefusal,
   isRuleAction,
   type BuiltinRule,
   type CustomRule,
+  type LoosenedRule,
   type RuleAction,
   type RuleDefaults,
   type RulePatch,
   type RuleSet,
 } from './rule-types.js';
 
-export type { BuiltinRule, CustomRule, RuleAction, RuleDefaults, RuleSet };
+export type { BuiltinRule, CustomRule, LoosenedRule, RuleAction, RuleDefaults, RuleSet };
 
 interface BuiltinFile {
   rulesVersion: string;
@@ -91,12 +93,17 @@ function patchFrom(value: unknown): RulePatch | undefined {
   return patch;
 }
 
+interface LoosenSources {
+  action: Map<string, string>;
+  enabled: Map<string, string>;
+}
 function applyLayer(
   rules: BuiltinRule[],
   baseline: Map<string, BuiltinRule>,
   layer: ConfigLayer | undefined,
   file: string,
   warnings: string[],
+  sources: LoosenSources,
 ): void {
   if (!layer?.rules) return;
   for (const [id, raw] of Object.entries(layer.rules)) {
@@ -121,8 +128,16 @@ function applyLayer(
       warnings.push(`Seatbelt: ${file}: refused ${id}: ${reasons[0]}`);
       continue;
     }
-    if (patch.action) rule.action = patch.action;
-    if (patch.enabled !== undefined) rule.enabled = patch.enabled;
+    if (patch.action) {
+      if (patch.action !== base.action && actionRank(patch.action) < actionRank(base.action)) sources.action.set(id, file);
+      else if (patch.action !== base.action) sources.action.delete(id);
+      rule.action = patch.action;
+    }
+    if (patch.enabled !== undefined) {
+      rule.enabled = patch.enabled;
+      if (patch.enabled) sources.enabled.delete(id);
+      else sources.enabled.set(id, file);
+    }
     if (patch.override) rule.override = patch.override;
     if (patch.reason) rule.reason = patch.reason;
   }
@@ -193,18 +208,30 @@ export interface LoadRulesOptions {
   userConfigDir?: string;
 }
 
-/** Built-in rules, then the user file, then the project file. Does not print. */
+function loosenedOf(rules: BuiltinRule[], baseline: Map<string, BuiltinRule>, sources: LoosenSources): LoosenedRule[] {
+  const out: LoosenedRule[] = [];
+  for (const rule of rules) {
+    const base = baseline.get(rule.id);
+    if (!base) continue;
+    const disabled = rule.enabled === false && base.enabled !== false;
+    const looser = !disabled && actionRank(rule.action) < actionRank(base.action);
+    const file = disabled ? sources.enabled.get(rule.id) : looser ? sources.action.get(rule.id) : undefined;
+    if (file) out.push({ id: rule.id, from: base.action, to: disabled ? 'disabled' : rule.action, file });
+  }
+  return out;
+}
 export function loadRules(opts: LoadRulesOptions): RuleSet {
   const file = builtinFile();
   const rules = structuredClone(file.rules);
   const baseline = new Map(rules.map((rule) => [rule.id, structuredClone(rule)]));
   const warnings: string[] = [];
+  const sources: LoosenSources = { action: new Map(), enabled: new Map() };
   const userFile = userConfigPath(opts.userConfigDir);
   const projectFile = projectConfigPath(opts.projectRoot);
   const user = readLayer(userFile, warnings);
   const project = readLayer(projectFile, warnings);
-  applyLayer(rules, baseline, user, userFile, warnings);
-  applyLayer(rules, baseline, project, projectFile, warnings);
+  applyLayer(rules, baseline, user, userFile, warnings, sources);
+  applyLayer(rules, baseline, project, projectFile, warnings, sources);
   const customRules = [
     ...customFrom(user, userFile, warnings),
     ...customFrom(project, projectFile, warnings),
@@ -216,6 +243,7 @@ export function loadRules(opts: LoadRulesOptions): RuleSet {
     defaults: structuredClone(file.defaults),
     rules,
     customRules: [...byId.values()],
+    loosened: loosenedOf(rules, baseline, sources),
     warnings,
   };
 }

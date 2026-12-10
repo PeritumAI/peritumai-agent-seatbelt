@@ -32,11 +32,21 @@ export interface RuleDefaults {
   blockedLogMaxLines: number;
 }
 
+/** A user or project layer made this rule less strict than the built-in action. */
+export interface LoosenedRule {
+  id: string;
+  from: string;
+  to: string;
+  file: string;
+}
+
 export interface RuleSet {
   rulesVersion: string;
   defaults: RuleDefaults;
   rules: BuiltinRule[];
   customRules: CustomRule[];
+  /** Less-strict overrides. `decide` does not read this. */
+  loosened: LoosenedRule[];
   /** Library callers print these. `loadRules` itself stays silent (hook fail-open). */
   warnings: string[];
 }
@@ -58,7 +68,7 @@ export function isRuleAction(value: unknown): value is RuleAction {
   );
 }
 
-function rank(action: RuleAction): number {
+export function actionRank(action: RuleAction): number {
   if (action === 'deny') return 4;
   if (action === 'ask' || action === 'snapshot+ask') return 3;
   if (action === 'snapshot') return 1;
@@ -72,7 +82,7 @@ export function actionRefusal(
   failClosed: boolean,
   patch: RulePatch,
 ): string | undefined {
-  if (next === base || rank(next) >= rank(base)) return undefined;
+  if (next === base || actionRank(next) >= actionRank(base)) return undefined;
   if (failClosed) return 'failClosed rules cannot be loosened';
   if (base === 'ask' && next === 'allow') return undefined;
   if (base === 'deny' && next === 'ask') {

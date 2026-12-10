@@ -128,6 +128,25 @@ function defaultGit(file: string, args: readonly string[], opts: GitExecOptions)
   return execFileSync(file, args, opts);
 }
 
+/** Current branch, or undefined when git is missing, detached, slow, or this is not a repository. */
+export function currentBranch(cwd: string, deps?: { execFile?: GitExec }): string | undefined {
+  const execFile = deps?.execFile ?? defaultGit;
+  try {
+    const out = execFile('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd,
+      timeout: GIT_ROOT_TIMEOUT_MS,
+      encoding: 'utf8',
+      windowsHide: true,
+      shell: false,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (!out || out === 'HEAD') return undefined;
+    return out;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Git top-level of `cwd`, or `cwd` when git is missing, slow, or this is not a repository. */
 export function findProjectRoot(cwd: string, deps?: { execFile?: GitExec }): string {
   const execFile = deps?.execFile ?? defaultGit;

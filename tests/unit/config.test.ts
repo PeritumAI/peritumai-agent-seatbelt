@@ -36,6 +36,7 @@ describe('loadRules', () => {
     expect(set.rules.find((item) => item.id === 'SB-DEPLOY-PROD')?.action).toBe('ask');
     expect(set.rules.find((item) => item.id === 'SB-GIT-FORCE-MAIN')?.action).toBe('deny');
     expect(set.warnings).toEqual([]);
+    expect(set.loosened).toEqual([]);
   });
 
   it('lets a project file tighten an ask to deny', () => {
@@ -186,6 +187,45 @@ describe('loadRules', () => {
     const set = loadRules({ projectRoot: root, userConfigDir: freshDir() });
     expect(set.customRules.map((item) => item.id)).toEqual(['X-NO-DOCKER']);
     expect(set.warnings.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lists a project ask to allow in loosened and ignores a tightening', () => {
+    const root = freshDir();
+    const user = freshDir();
+    const projectFile = path.join(root, '.seatbelt', 'config.json');
+    writeJson(projectFile, {
+      rules: {
+        'SB-SECRET-EXFIL': { action: 'allow' },
+        'SB-DEPLOY-PROD': { action: 'deny' },
+      },
+    });
+    const set = loadRules({ projectRoot: root, userConfigDir: user });
+    expect(set.rules.find((item) => item.id === 'SB-SECRET-EXFIL')?.action).toBe('allow');
+    expect(set.loosened).toEqual([
+      { id: 'SB-SECRET-EXFIL', from: 'ask', to: 'allow', file: projectFile },
+    ]);
+  });
+
+  it('lists enabled false as a loosening and keeps deny to ask', () => {
+    const root = freshDir();
+    const user = freshDir();
+    const userFile = path.join(user, 'config.json');
+    writeJson(userFile, {
+      rules: { 'SB-GIT-FORCE-MAIN': { enabled: false } },
+    });
+    writeJson(path.join(root, '.seatbelt', 'config.json'), {
+      rules: { 'SB-RM-OUTSIDE': { action: 'ask', override: 'deny-to-ask', reason: 'lab' } },
+    });
+    const set = loadRules({ projectRoot: root, userConfigDir: user });
+    expect(set.loosened).toEqual([
+      {
+        id: 'SB-RM-OUTSIDE',
+        from: 'deny',
+        to: 'ask',
+        file: path.join(root, '.seatbelt', 'config.json'),
+      },
+      { id: 'SB-GIT-FORCE-MAIN', from: 'deny', to: 'disabled', file: userFile },
+    ]);
   });
 
   it('does not write warnings itself', () => {

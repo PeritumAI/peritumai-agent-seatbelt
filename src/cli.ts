@@ -4,9 +4,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgv } from './args.js';
 import { packageJsonUrl } from './bundled.js';
+import { formatRulesTest } from './commands/rulestest.js';
 import { listedRules, rulesJson, rulesTable } from './commands/rules.js';
+import { decide } from './engine/decide.js';
 import { loadRules } from './engine/config.js';
-import { findProjectRoot } from './engine/paths.js';
+import { currentBranch, findProjectRoot } from './engine/paths.js';
 import { helpText } from './help.js';
 import { shouldColor } from './ui/term.js';
 
@@ -55,8 +57,39 @@ function dispatch(argv: string[], io: Io): number {
   if (name === 'rules list') {
     const loaded = loadRules({ projectRoot: findProjectRoot(io.cwd) });
     for (const warning of loaded.warnings) io.stderr.write(`${warning}\n`);
-    const rows = listedRules(loaded.rules, loaded.customRules);
+    const rows = listedRules(loaded.rules, loaded.customRules, loaded.loosened);
     io.stdout.write(parsed.flags.json === true ? rulesJson(rows) : rulesTable(rows, io.columns, shouldColor({ isTTY: io.isTTY, env: io.env })));
+    return 0;
+  }
+  if (name === 'rules test') {
+    const command = parsed.positionals[0] ?? '';
+    const cwd = typeof parsed.flags.cwd === 'string' ? parsed.flags.cwd : io.cwd;
+    const requested = typeof parsed.flags.tool === 'string' ? parsed.flags.tool : 'Bash';
+    const lower = requested.toLowerCase();
+    const tool = lower === 'mcp' ? command : requested;
+    const branch = typeof parsed.flags.branch === 'string' ? parsed.flags.branch : currentBranch(cwd);
+    const projectRoot = findProjectRoot(cwd);
+    const loaded = loadRules({ projectRoot });
+    for (const warning of loaded.warnings) io.stderr.write(`${warning}\n`);
+    const input = lower === 'mcp' ? { tool: command } : lower === 'bash' ? { command } : { file_path: command };
+    const decision = decide(
+      {
+        agent: 'claude-code',
+        sessionId: 'rules-test',
+        cwd,
+        kind: 'pre_tool',
+        tool,
+        input,
+        raw: { command, tool },
+      },
+      loaded,
+      {
+        projectRoot,
+        ...(branch ? { branch } : {}),
+        blackBox: true,
+      },
+    );
+    io.stdout.write(parsed.flags.json === true ? `${JSON.stringify(decision)}\n` : formatRulesTest(decision, loaded, projectRoot, shouldColor({ isTTY: io.isTTY, env: io.env })));
     return 0;
   }
   return notReady(name, io);

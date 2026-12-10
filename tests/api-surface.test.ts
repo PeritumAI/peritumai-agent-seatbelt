@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import * as source from '../src/index.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const runtime = ['agents', 'decide', 'loadRules', 'maskDeep', 'parseShell'];
+const types = [
+  'Agent',
+  'AgentAdapter',
+  'AgentEvent',
+  'BuiltinRule',
+  'CustomRule',
+  'DecideContext',
+  'Decision',
+  'LoosenedRule',
+  'ParsedCommand',
+  'Redirect',
+  'RuleAction',
+  'RuleSet',
+  'ShellKind',
+  'SimpleCommand',
+  'SnapshotTarget',
+];
+
+describe('api surface', () => {
+  it('snapshots the runtime export names', () => {
+    expect(Object.keys(source).sort()).toEqual(runtime);
+  });
+
+  it('snapshots the type exports from the built declaration file', () => {
+    const dts = readFileSync(path.join(root, 'dist', 'index.d.ts'), 'utf8');
+    const exported = [...dts.matchAll(/export(?:\s+type)?\s+\{([^}]+)\}/g)]
+      .flatMap((match) => match[1]?.split(',') ?? [])
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0);
+    expect([...new Set(exported)].sort()).toEqual([...runtime, ...types].sort());
+    expect(dts).toContain('loosened: LoosenedRule[]');
+    expect(dts).toContain('targets: string[]');
+    expect(dts).toContain('snapshotFailed?: boolean');
+    expect(dts).toContain('onSnapshotFail?:');
+  });
+
+  it('imports the built package the way Black Box will and decides a fixture', async () => {
+    const dist = (await import(pathToFileURL(path.join(root, 'dist', 'index.js')).href)) as typeof source;
+    const rules = dist.loadRules({ projectRoot: root, userConfigDir: root });
+    const decision = dist.decide(
+      {
+        agent: 'claude-code',
+        sessionId: 'blackbox',
+        cwd: '/p',
+        kind: 'pre_tool',
+        tool: 'Bash',
+        input: { command: 'rm -rf /' },
+        raw: {},
+      },
+      rules,
+      { projectRoot: '/p', fileExists: () => false, blackBox: true },
+    );
+    expect(decision.decision).toBe('deny');
+    expect(decision.ruleIds).toContain('SB-RM-ROOT');
+    expect(dist.agents.claude.parse('', {})).toBeNull();
+    expect(dist.agents.cursor.respond(decision)).toEqual({ stdout: '', exitCode: 0 });
+    const masked = dist.maskDeep('AKIAIOSFODNN7EXAMPLE');
+    expect(JSON.stringify(masked.value)).not.toContain('AKIAIOSFODNN7EXAMPLE');
+    const parsed = dist.parseShell('echo hi');
+    expect(parsed.commands[0]?.program).toBe('echo');
+  });
+});

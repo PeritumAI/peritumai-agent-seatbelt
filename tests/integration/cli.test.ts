@@ -57,6 +57,34 @@ describe('seatbelt cli', () => {
     expect(rows[0]).toMatchObject({ id: 'SB-RM-ROOT', tool: 'bash', action: 'deny' });
   });
 
+  it('dry-runs a delete outside the project as BLOCKED', () => {
+    const cwd = fresh();
+    const result = run(['rules', 'test', 'rm -rf ../x'], cwd, { NO_COLOR: '1' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('BLOCKED');
+    expect(result.stdout).toContain('SB-RM-OUTSIDE');
+    expect(result.stdout).toContain('Seatbelt rule SB-RM-OUTSIDE');
+    expect(result.stdout).not.toContain('\u001b');
+  });
+
+  it('marks a project rule that was loosened to allow', () => {
+    const cwd = fresh();
+    mkdirSync(path.join(cwd, '.seatbelt'));
+    writeFileSync(
+      path.join(cwd, '.seatbelt', 'config.json'),
+      JSON.stringify({ rules: { 'SB-SECRET-EXFIL': { action: 'allow' } } }),
+    );
+    const result = run(['rules', 'list'], cwd, { NO_COLOR: '1' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ask → allow (project)');
+    const json = run(['rules', 'list', '--json'], cwd);
+    const rows = JSON.parse(json.stdout) as { id: string; action: string; mark?: string }[];
+    expect(rows.find((row) => row.id === 'SB-SECRET-EXFIL')).toMatchObject({
+      action: 'allow',
+      mark: 'ask → allow (project)',
+    });
+  });
+
   it('prints no ANSI codes when NO_COLOR=1', () => {
     const cwd = fresh();
     const result = run(['rules', 'list'], cwd, { NO_COLOR: '1', FORCE_COLOR: '1' });

@@ -1,4 +1,4 @@
-import type { BuiltinRule, CustomRule } from '../engine/rule-types.js';
+import type { BuiltinRule, CustomRule, LoosenedRule } from '../engine/rule-types.js';
 import { escapeForTerminal, paint, truncate } from '../ui/term.js';
 
 export interface ListedRule {
@@ -8,9 +8,22 @@ export interface ListedRule {
   severity: string;
   title: string;
   enabled: boolean;
+  /** Present when a config layer made the rule less strict, for example `ask → allow (project)`. */
+  mark?: string;
 }
 
-export function listedRules(rules: BuiltinRule[], custom: CustomRule[]): ListedRule[] {
+function layerOf(file: string): string {
+  return file.replace(/\\/g, '/').includes('/.seatbelt/') ? 'project' : 'user';
+}
+
+export function loosenMark(id: string, loosened: LoosenedRule[]): string | undefined {
+  const hits = loosened.filter((item) => item.id === id);
+  const chosen = hits.find((item) => item.to === 'disabled') ?? hits[hits.length - 1];
+  if (!chosen) return undefined;
+  return `${chosen.from} → ${chosen.to} (${layerOf(chosen.file)})`;
+}
+
+export function listedRules(rules: BuiltinRule[], custom: CustomRule[], loosened: LoosenedRule[] = []): ListedRule[] {
   return [
     ...rules.map((rule) => ({
       id: rule.id,
@@ -19,6 +32,7 @@ export function listedRules(rules: BuiltinRule[], custom: CustomRule[]): ListedR
       severity: rule.severity,
       title: rule.title,
       enabled: rule.enabled,
+      ...(loosenMark(rule.id, loosened) ? { mark: loosenMark(rule.id, loosened) } : {}),
     })),
     ...custom.map((rule) => ({
       id: rule.id,
@@ -38,7 +52,7 @@ export function rulesJson(rules: ListedRule[]): string {
 export function rulesTable(rules: ListedRule[], columns: number, color: boolean): string {
   const header = ['ID', 'TOOL', 'ACTION', 'SEVERITY', 'TITLE'];
   const body = rules.map((rule) => {
-    const action = rule.enabled ? rule.action : `${rule.action} disabled`;
+    const action = rule.mark ?? (rule.enabled ? rule.action : `${rule.action} disabled`);
     return [rule.id, rule.tool, action, rule.severity, escapeForTerminal(rule.title)];
   });
   const widths = header.map((label, index) =>

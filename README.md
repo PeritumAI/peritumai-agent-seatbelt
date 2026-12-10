@@ -14,7 +14,7 @@ Pitch: *"Your agent can't `rm -rf` your home folder or force-push to main. One c
 | `docs/01-PRODUCT-SPEC.md` | What Seatbelt is, free vs Pro, how it relates to Black Box. |
 | `docs/02-ARCHITECTURE.md` | Package layout, the exported engine API, CLI commands, config, blocked-actions log. |
 | `docs/03-AGENT-HOOKS.md` | Claude Code and Cursor hook formats (verify against official docs on day 1). |
-| `docs/04-RULES-ENGINE.md` | Shell parsing + the 29 brake rules + 53-row test table. |
+| `docs/04-RULES-ENGINE.md` | Shell parsing + the 29 brake rules + the test table (rows 1–55). |
 | `docs/05-AGENTS-ROADMAP.md` | Which agents next (incl. open-source ones) and how to add one. |
 | `docs/06-CONTENT-GUIDE.md` | Wording, terminal style, agent messages. |
 | `docs/07-NPM-AND-RELEASE.md` | What an npm org is, package names, publishing steps. |
@@ -35,6 +35,14 @@ Pitch: *"Your agent can't `rm -rf` your home folder or force-push to main. One c
 - **Week 2:** Seatbelt prompt 04 (Cursor); Black Box prompts 01–02 on top of Seatbelt; use both on your own work, count false blocks.
 - **Week 3:** Black Box prompts 03–05; Seatbelt 1.0 + Black Box 1.0 on npm and GitHub.
 - **Week 4:** two launches — Seatbelt (short demo GIF: agent tries `rm -rf ~`, blocked) and Black Box a few days later (incident report demo). Show HN, AI-coding communities.
+
+## Tighten production deploys
+
+`SB-DEPLOY-PROD` asks by default. A team can deny production deploys in `.seatbelt/config.json`. Tightening is always allowed:
+
+```json
+{ "rules": { "SB-DEPLOY-PROD": { "action": "deny" } } }
+```
 
 ## Decisions already made
 - Node ≥ 22 + TypeScript, **zero runtime dependencies**, one bundled file; hook call < 80 ms median.
