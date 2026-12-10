@@ -141,14 +141,8 @@ describe('claude init, status and uninstall', () => {
       hooks: { PreToolUse: { matcher: string; hooks: { command: string; args?: string[]; timeout: number; onFailure?: string }[] }[] };
     };
     const hook = settings.hooks.PreToolUse.find((group) => group.matcher === '*')?.hooks[0];
-    if (process.platform === 'win32') {
-      expect(hook?.command).toContain(cli.replace(/\\/g, '/'));
-      expect(hook?.command).toContain(process.execPath.replace(/\\/g, '/'));
-      expect(hook?.args).toBeUndefined();
-    } else {
-      expect(hook?.command).toBe(process.execPath);
-      expect(hook?.args).toEqual([cli, 'hook', 'claude']);
-    }
+    expect(hook?.command).toBe(process.execPath);
+    expect(hook?.args).toEqual([cli, 'hook', 'claude']);
     expect(hook?.timeout).toBe(10);
     expect(hook?.onFailure).toBeUndefined();
     expect(readFileSync(path.join(cwd, '.gitignore'), 'utf8')).toContain('.seatbelt/blocked.jsonl');

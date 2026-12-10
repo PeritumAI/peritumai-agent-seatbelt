@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CLAUDE_EVENTS } from '../../src/agents/claude-map.js';
 import { parse, respond } from '../../src/agents/claude.js';
-import { planClaudeInstall, planClaudeUninstall } from '../../src/agents/claude-settings.js';
+import { planClaudeInstall, planClaudeUninstall, windowsHookCommand, windowsPowerShellHookCommand } from '../../src/agents/claude-settings.js';
 import { handleClaudeText } from '../../src/commands/hook.js';
 import { sinceMs } from '../../src/commands/log.js';
 import { appendBlocked, readBlocked, TRIM_EVERY } from '../../src/io/blockedlog.js';
@@ -96,15 +96,8 @@ describe('claude settings merge', () => {
     expect(commands).toContain('echo user-hook');
     expect(commands).toContain('echo stop-hook');
     const ours = installed.hooks.PreToolUse.find((group) => group.matcher === '*')?.hooks[0];
-    if (process.platform === 'win32') {
-      expect(ours?.command).toBe(
-        '"C:/Program Files/nodejs/node.exe" "C:/Program Files/seatbelt/dist/cli.js" hook claude',
-      );
-      expect(ours?.args).toBeUndefined();
-    } else {
-      expect(ours?.command).toBe(nodePath);
-      expect(ours?.args?.[0]).toBe(cliPath);
-    }
+    expect(ours?.command).toBe(nodePath);
+    expect(ours?.args).toEqual([cliPath, 'hook', 'claude']);
     expect(commands).not.toContain('onFailure');
     const second = planClaudeInstall({ projectRoot: root, user: false, nodePath, cliPath, strict: false });
     expect(second.changed).toBe(false);
@@ -134,6 +127,15 @@ describe('claude settings merge', () => {
     const blocked = planClaudeInstall({ projectRoot: root, user: false, nodePath, cliPath });
     expect(blocked.blackBox).toBe(true);
     expect(blocked.changed).toBe(false);
+  });
+
+  it('keeps the shell-form strings for the versions that needed them', () => {
+    expect(windowsHookCommand(nodePath, cliPath)).toBe(
+      '"C:/Program Files/nodejs/node.exe" "C:/Program Files/seatbelt/dist/cli.js" hook claude',
+    );
+    expect(windowsPowerShellHookCommand(nodePath, cliPath)).toBe(
+      '& "C:/Program Files/nodejs/node.exe" "C:/Program Files/seatbelt/dist/cli.js" hook claude',
+    );
   });
 
   it('writes onFailure only for a strict install', () => {

@@ -4,7 +4,7 @@
 
 **Verified 2026-12-10** against the current official docs, and checked again the same day before Phase 3. The 2026-12-01 text was written from memory; where it disagreed with these pages, this file now follows the pages.
 
-Phase 3 re-check of https://code.claude.com/docs/en/hooks: `Interrupt` is an event, so the list is 35. `EndConversation` tool calls do not fire `PreToolUse`. A matcher of `*` still matches every other tool, including `Monitor` (Claude Code v2.1.314+); with that matcher the hook receives Monitor's own input, and shell rules treat `tool_name` `Monitor` like `Bash`. `PreSkillShellCommand` can deny with the same `permissionDecision` JSON; Seatbelt still does not install it. Stdout counts as a decision only when it is one JSON object with nothing but whitespace around it. `init` leaves `onFailure` unset; `init --strict` writes `"onFailure": "block"`. The site describes exec form (`command` plus `args`, no shell). Claude Code 2.1.123 on this Windows machine still runs that command through Git Bash, so `init` on Windows writes one quoted forward-slash command and omits `args`.
+Phase 3 re-check of https://code.claude.com/docs/en/hooks: `Interrupt` is an event, so the list is 35. `EndConversation` tool calls do not fire `PreToolUse`. A matcher of `*` still matches every other tool, including `Monitor` (Claude Code v2.1.314+); with that matcher the hook receives Monitor's own input, and shell rules treat `tool_name` `Monitor` like `Bash`. `PreSkillShellCommand` can deny with the same `permissionDecision` JSON; Seatbelt still does not install it. Stdout counts as a decision only when it is one JSON object with nothing but whitespace around it. `init` leaves `onFailure` unset; `init --strict` writes `"onFailure": "block"`. The site describes exec form (`command` plus `args`, no shell). Retested on Claude Code 2.1.341 (2026-12-10, `npx`, not a global install): exec form spawns `node.exe` directly on Windows, including a path under `Program Files`, and the hook exits 0. `init` writes exec form on every platform. Claude Code 2.1.123 on this same machine ran that form through Git Bash and turned `C:\Program Files\...` into `C:Program`. The quoted forward-slash string is the fallback for that older build only.
 
 | Surface | Official page | Checked |
 |---|---|---|
@@ -19,7 +19,7 @@ v1 still means **Claude Code** plus the **Agents Window** (project `.cursor/hook
 
 - Claude `permissionDecision` is still `allow` / `deny` / `ask`, plus `defer` (non-interactive `claude -p` only). Seatbelt never returns `allow` or `defer`. Exit 0 with no JSON still means "no decision": the user's normal permission flow applies. That part of the draft was right.
 - Claude now has a separate **`PowerShell` tool**. On Windows without Git Bash it is the only shell tool; a `Bash`-only matcher never fires. Shell rules must run for `tool_name` `Bash` and `PowerShell`.
-- Claude command hooks support exec form: `"command"` plus `"args"`. On macOS and Linux, `init` uses it. On Windows, Claude Code 2.1.123 still runs the hook through Git Bash, and a backslash in `C:\Program Files\...` is eaten (`C:Program`). `init` writes a quoted forward-slash command and omits `args` there.
+- Claude command hooks support exec form: `"command"` plus `"args"`. `init` uses it on every platform. Claude Code 2.1.341 on Windows spawns that form with no shell. Claude Code 2.1.123 did not: it ran the command through Git Bash, and a backslash in `C:\Program Files\...` was eaten (`C:Program`). The quoted forward-slash command is kept only as the fallback string for that older behaviour.
 - Claude default command timeout is still **600 seconds**. A timed-out `PreToolUse` hook does **not** block unless `"onFailure": "block"` (Claude Code v2.1.295+). `"timeout": 10` stays. `init` leaves `onFailure` unset (a crash or a timeout does not stop the tool call). `init --strict` writes `"onFailure": "block"`. The example below omits it.
 - Claude settings files are strict JSON. The hooks guide says trailing commas and comments are not allowed. `init` should refuse a file it cannot parse, and say so, rather than trying to keep comments.
 - Claude's current built-in tool list includes `Bash`, `PowerShell`, `Edit`, `Write`, `Read`, `Glob`, `Grep`, `Agent`, `Workflow`, `WebFetch`, `WebSearch`, `AskUserQuestion`, `ExitPlanMode`, and MCP names `mcp__<server>__<tool>`. `Monitor` is a shell tool matched along with `Bash` (see the Phase 3 re-check). `EndConversation` does not fire `PreToolUse`. The reference does not list `MultiEdit`. `Edit` has `replace_all`. `NotebookEdit` still appears in matcher examples. `Agent` is the subagent tool. `@` file mentions do not fire `PreToolUse`. Shell commands injected while a skill loads fire `PreSkillShellCommand`, not `PreToolUse`.
@@ -53,7 +53,8 @@ Seatbelt installs one `PreToolUse` handler. Omit `matcher`, or set `"*"`, so eve
         "hooks": [
           {
             "type": "command",
-            "command": "\"C:/Program Files/nodejs/node.exe\" \"C:/path/to/dist/cli.js\" hook claude",
+            "command": "C:\\Program Files\\nodejs\\node.exe",
+            "args": ["C:\\path\\to\\dist\\cli.js", "hook", "claude"],
             "timeout": 10
           }
         ]
@@ -63,7 +64,11 @@ Seatbelt installs one `PreToolUse` handler. Omit `matcher`, or set `"*"`, so eve
 }
 ```
 
-On macOS and Linux, `init` uses exec form: `"command"` is `process.execPath` and `"args"` is the cli path, `hook`, `claude`. On Windows, Claude Code 2.1.123 runs the hook with Git Bash (`/usr/bin/bash`) even when `args` is set. A backslash is an escape, so `C:\Program Files\nodejs\node.exe` becomes the command `C:Program` and the hook never starts. `init` therefore omits `args` on Windows and writes one quoted command that uses forward slashes. That is the shell form. Current docs say shell form is Git Bash when it is installed, which is the shell this build actually used. `shell` stays unset.
+`init` writes exec form everywhere: `"command"` is `process.execPath` and `"args"` is the cli path, `hook`, `claude`. `shell` stays unset. On Claude Code 2.1.341 this starts `node.exe` with no shell, so spaces in `C:\Program Files\nodejs\node.exe` stay one path. Checked 2026-12-10 in a temp repo: the debug line was `PreToolUse:Bash [C:\Program Files\nodejs\node.exe …\dist\cli.js hook claude] finished with status 0`.
+
+Shell form is what you get when `args` is omitted. The current docs say that string runs in Git Bash on Windows, and in PowerShell when Git Bash is not installed. A quoted path in PowerShell is not a command until the `&` call operator runs it. Confirmed on 2.1.341 with `"shell": "powershell"`: `"C:/…/node.exe" "…/cli.js" hook claude` finished with status 1, and the same string prefixed with `&` finished with status 0. Do not put `&` in the Git Bash string: there it backgrounds the process. `init` does not write either shell string. `windowsHookCommand` is the 2.1.123 Git Bash fallback. `windowsPowerShellHookCommand` is the PowerShell fallback.
+
+`CLAUDE_CODE_GIT_BASH_PATH` is how Claude finds Git Bash when it is installed somewhere unexpected. Pointing it at a missing file on a machine that already has Git Bash did not switch the hook to PowerShell (the quoted string still exited 0). A machine with Git actually absent was not tested, because that would mean uninstalling Git.
 
 `init` merges and never removes the user's other handlers. Mark ours so `uninstall` can find them: the `args` or `command` text contains `@peritumai/seatbelt` or the absolute `dist/cli.js` path. When Black Box is installed it replaces Seatbelt's entries (one hook call, same brakes). If those entries are already present, `init` prints "Black Box already includes Seatbelt's brakes" and stops.
 

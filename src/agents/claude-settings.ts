@@ -95,20 +95,31 @@ function stripSeatbelt(root: Record<string, unknown>, cliPath: string): void {
   if (Object.keys(root.hooks).length === 0) delete root.hooks;
 }
 
-/** Git Bash treats `\` as an escape, so `C:\Program` becomes `C:Program`. Quote forward slashes. */
+/**
+ * Shell form for Git Bash. Claude Code 2.1.123 on Windows needed this.
+ * `init` does not write it on 2.1.341, which spawns exec form with no shell.
+ */
 export function windowsHookCommand(nodePath: string, cliPath: string): string {
   const quote = (file: string): string => `"${file.replace(/\\/g, '/').replace(/"/g, '')}"`;
   return `${quote(nodePath)} ${quote(cliPath)} hook claude`;
 }
 
+/**
+ * Shell form for PowerShell, which runs a command hook when Git Bash is absent.
+ * A quoted path is not a command until `&` calls it. `&` is wrong for Git Bash:
+ * there it backgrounds the process. Prefer exec form, which uses neither shell.
+ */
+export function windowsPowerShellHookCommand(nodePath: string, cliPath: string): string {
+  return `& ${windowsHookCommand(nodePath, cliPath)}`;
+}
+
 function desiredHook(opts: ClaudePaths): Record<string, unknown> {
-  const hook: Record<string, unknown> = { type: 'command', timeout: 10 };
-  if (process.platform === 'win32') {
-    hook.command = windowsHookCommand(opts.nodePath, opts.cliPath);
-  } else {
-    hook.command = opts.nodePath;
-    hook.args = [opts.cliPath, 'hook', 'claude'];
-  }
+  const hook: Record<string, unknown> = {
+    type: 'command',
+    command: opts.nodePath,
+    args: [opts.cliPath, 'hook', 'claude'],
+    timeout: 10,
+  };
   if (opts.strict) hook.onFailure = 'block';
   return hook;
 }
