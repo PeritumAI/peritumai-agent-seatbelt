@@ -41,6 +41,7 @@
   },
   "scripts": {
     "build": "tsup",
+    "prepack": "npm run build",
     "test": "npm run build && vitest run",
     "lint": "eslint . && tsc --noEmit",
     "docs:rules": "node scripts/rules-doc.mjs"
