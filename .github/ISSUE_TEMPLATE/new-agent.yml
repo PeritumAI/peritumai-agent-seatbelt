@@ -1,0 +1,33 @@
+name: New agent
+description: Ask for a Seatbelt adapter for another coding agent.
+title: "Agent: "
+labels: ["new-agent"]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: Name and version.
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Hook docs
+      description: Link to the official page that describes a pre-action hook, if there is one.
+  - type: dropdown
+    id: block
+    attributes:
+      label: Can it block a tool before it runs?
+      options:
+        - yes, native hook
+        - shell or command wrapper only
+        - plugin API
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: What you want blocked, and whether you can test a hook on your machine.

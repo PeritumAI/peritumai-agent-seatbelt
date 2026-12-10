@@ -22,3 +22,11 @@ Hook command (`seatbelt hook claude`):
 - A failure while appending the log does not change the decision.
 - Any other thrown error: exit 0, no stdout, one error line when possible. If the raw input looks like a fail-closed case (root delete, disk wipe, or a protected settings path), exit 2 and print a short reason on stderr, with no stdout. That is the only hook exit code other than 0.
 - `init` refuses a settings file that is not strict JSON and leaves it unchanged.
+
+Hook command (`seatbelt hook cursor`):
+
+- The same empty-stdin, malformed-JSON, stdin-timeout, log-failure and thrown-error rules as Claude. A thrown error prints nothing. Invalid JSON on stdout would block the action, so the only stdout is empty or one JSON object.
+- Exit 2, with empty stdout and a short line on stderr, is only the fail-closed fallback.
+- An ask on `beforeReadFile` or `preToolUse` is returned as deny. That is a decision, not a fail-open path. Shell and MCP asks stay asks.
+- Pass-through is empty stdout. Seatbelt does not print `"permission": "allow"`.
+- `user_email` and the body of a file read are not written to `.seatbelt/blocked.jsonl`. The read log keeps the path.

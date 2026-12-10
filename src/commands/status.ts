@@ -1,9 +1,10 @@
 import os from 'node:os';
-import { seatbeltInstalled, claudeSettingsPath } from '../agents/claude-settings.js';
+import { claudeSettingsPath, seatbeltInstalled } from '../agents/claude-settings.js';
+import { cursorHooksPath, cursorInstalled } from '../agents/cursor-settings.js';
 import { loadRules } from '../engine/config.js';
 import { findProjectRoot } from '../engine/paths.js';
 import { readBlocked } from '../io/blockedlog.js';
-import { fingerprintPath, readFingerprint, sha256Text } from '../io/fingerprint.js';
+import { fingerprintPath, readFingerprint, sha256Text, type Fingerprint } from '../io/fingerprint.js';
 import { readText } from '../io/json.js';
 import type { Stdio } from '../io/stdio.js';
 import { paint, shouldColor } from '../ui/term.js';
@@ -26,6 +27,31 @@ function lastBlock(projectRoot: string): string {
   return 'none';
 }
 
+function showFile(
+  io: Stdio,
+  color: boolean,
+  label: string,
+  file: string,
+  present: boolean,
+  fingerprint: Fingerprint | undefined,
+): void {
+  if (present) line(io, color, '✓', 'green', `hooks  ${label}  ${file}`);
+  else line(io, color, '·', 'dim', `hooks  ${label} not installed  ${file}`);
+  const stored = fingerprint?.files[file];
+  const current = readText(file);
+  if (!stored) {
+    line(io, color, '·', 'dim', `fingerprint  not recorded for ${file}`);
+    return;
+  }
+  if (current !== undefined && sha256Text(current) === stored) {
+    line(io, color, '✓', 'green', `fingerprint  matches  ${file}`);
+    return;
+  }
+  io.stdout.write(
+    `Seatbelt: the agent's hook settings changed since \`seatbelt init\` (${file}). If you didn't change them, run \`seatbelt init\` again.\n`,
+  );
+}
+
 export function runStatus(io: Stdio): number {
   const color = shouldColor({ isTTY: io.isTTY, env: io.env });
   const projectRoot = findProjectRoot(io.cwd);
@@ -33,33 +59,20 @@ export function runStatus(io: Stdio): number {
   for (const warning of loaded.warnings) io.stderr.write(`${warning}\n`);
   const cliPath = runtimeBin().cliPath;
   const home = os.homedir();
-  const projectFile = claudeSettingsPath(projectRoot, false, home);
-  const userFile = claudeSettingsPath(projectRoot, true, home);
-  const targets: { file: string; user: boolean }[] = [{ file: projectFile, user: false }];
-  if (userFile !== projectFile && (seatbeltInstalled(projectRoot, true, cliPath, home) || readText(userFile) !== undefined)) {
-    targets.push({ file: userFile, user: true });
-  }
   const fingerprint = readFingerprint(projectRoot);
-  for (const target of targets) {
-    const file = target.file;
-    const present = seatbeltInstalled(projectRoot, target.user, cliPath, home);
-    const label = target.user ? 'Claude Code user settings' : 'Claude Code';
-    if (present) line(io, color, '✓', 'green', `hooks  ${label}  ${file}`);
-    else line(io, color, '·', 'dim', `hooks  ${label} not installed  ${file}`);
-    const stored = fingerprint?.files[file];
-    const current = readText(file);
-    if (!stored) {
-      line(io, color, '·', 'dim', `fingerprint  not recorded for ${file}`);
-      continue;
-    }
-    if (current !== undefined && sha256Text(current) === stored) {
-      line(io, color, '✓', 'green', `fingerprint  matches  ${file}`);
-    } else {
-      io.stdout.write(
-        `Seatbelt: the agent's hook settings changed since \`seatbelt init\` (${file}). If you didn't change them, run \`seatbelt init\` again.\n`,
-      );
-    }
+  const targets = [
+    { label: 'Claude Code', file: claudeSettingsPath(projectRoot, false, home), present: seatbeltInstalled(projectRoot, false, cliPath, home) },
+    { label: 'Cursor', file: cursorHooksPath(projectRoot, false, home), present: cursorInstalled(projectRoot, false, cliPath, home) },
+  ];
+  const claudeUser = claudeSettingsPath(projectRoot, true, home);
+  const cursorUser = cursorHooksPath(projectRoot, true, home);
+  if (seatbeltInstalled(projectRoot, true, cliPath, home) || readText(claudeUser) !== undefined) {
+    targets.push({ label: 'Claude Code user settings', file: claudeUser, present: seatbeltInstalled(projectRoot, true, cliPath, home) });
   }
+  if (cursorInstalled(projectRoot, true, cliPath, home) || readText(cursorUser) !== undefined) {
+    targets.push({ label: 'Cursor user settings', file: cursorUser, present: cursorInstalled(projectRoot, true, cliPath, home) });
+  }
+  for (const target of targets) showFile(io, color, target.label, target.file, target.present, fingerprint);
   if (readText(fingerprintPath(projectRoot)) !== undefined && !fingerprint) {
     line(io, color, '■', 'red', 'fingerprint  unreadable. Run seatbelt init again.');
   }

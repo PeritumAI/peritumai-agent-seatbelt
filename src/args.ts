@@ -58,7 +58,12 @@ const tree: CommandDef[] = [
   },
   { name: 'log', flags: flags(value('since'), bool('json')), requiredPositionals: 0, maxPositionals: 0 },
   { name: 'status', flags: flags(), requiredPositionals: 0, maxPositionals: 0 },
-  { name: 'uninstall', flags: flags(bool('user'), bool('yes')), requiredPositionals: 0, maxPositionals: 0 },
+  {
+    name: 'uninstall',
+    flags: flags(bool('claude'), bool('cursor'), bool('user'), bool('yes')),
+    requiredPositionals: 0,
+    maxPositionals: 0,
+  },
 ];
 
 function allFlags(): Map<string, FlagDef> {

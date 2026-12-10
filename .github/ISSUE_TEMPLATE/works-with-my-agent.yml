@@ -1,0 +1,22 @@
+name: Works with my agent
+description: Tell us Seatbelt already works with an agent that is not listed yet.
+title: "Works with: "
+labels: ["works-with-my-agent"]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: How you installed the hook, and one command that was blocked or asked.
+    validations:
+      required: true

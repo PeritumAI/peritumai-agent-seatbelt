@@ -25,8 +25,8 @@ export interface SettingsError {
   error: string;
 }
 
-/** Claude settings are strict JSON. Comments and trailing commas are refused. */
-export function parseSettings(raw: string | undefined, file: string): ParsedSettings | SettingsError {
+/** Settings files are strict JSON. Comments and trailing commas are refused. */
+export function parseSettings(raw: string | undefined, file: string, kind = 'Claude Code settings'): ParsedSettings | SettingsError {
   if (raw === undefined) return { ok: true, value: {}, raw: '', missing: true };
   const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
   try {
@@ -34,7 +34,7 @@ export function parseSettings(raw: string | undefined, file: string): ParsedSett
     if (!isRecord(value)) {
       return {
         ok: false,
-        error: `Seatbelt: ${file} is not a JSON object. Claude Code settings are strict JSON, so nothing was changed.`,
+        error: `Seatbelt: ${file} is not a JSON object. ${kind} are strict JSON, so nothing was changed.`,
       };
     }
     return { ok: true, value, raw, missing: false };

@@ -1,0 +1,33 @@
+name: False block
+description: Seatbelt blocked or asked for a command that should have run.
+title: "False block: "
+labels: ["false-block"]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The command the agent tried to run. Remove secrets first.
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      description: For example SB-RM-OUTSIDE. Leave blank if you do not know it.
+      placeholder: SB-
+  - type: dropdown
+    id: expected
+    attributes:
+      label: Expected
+      options:
+        - allow
+        - ask
+        - deny
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What you expected to happen
+      description: Agent, operating system, and why this command is safe in your repo.

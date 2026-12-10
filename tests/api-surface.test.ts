@@ -41,6 +41,7 @@ describe('api surface', () => {
     expect(dts).toContain('targets: string[]');
     expect(dts).toContain('snapshotFailed?: boolean');
     expect(dts).toContain('onSnapshotFail?:');
+    expect(dts).toContain('event?: AgentEvent');
   });
 
   it('imports the built package the way Black Box will and decides a fixture', async () => {
@@ -62,7 +63,19 @@ describe('api surface', () => {
     expect(decision.decision).toBe('deny');
     expect(decision.ruleIds).toContain('SB-RM-ROOT');
     expect(dist.agents.claude.parse('', {})).toBeNull();
-    expect(dist.agents.cursor.respond(decision)).toEqual({ stdout: '', exitCode: 0 });
+    const cursorEvent = {
+      agent: 'cursor' as const,
+      sessionId: 'blackbox',
+      cwd: '/p',
+      kind: 'pre_tool' as const,
+      tool: 'Shell',
+      input: { command: 'rm -rf /' },
+      raw: { hook_event_name: 'beforeShellExecution' },
+    };
+    const cursorOut = dist.agents.cursor.respond(decision, cursorEvent);
+    expect(JSON.parse(cursorOut.stdout).permission).toBe('deny');
+    expect(cursorOut.stdout).not.toContain('"allow"');
+    expect(dist.agents.cursor.parse('', {})).toBeNull();
     const masked = dist.maskDeep('AKIAIOSFODNN7EXAMPLE');
     expect(JSON.stringify(masked.value)).not.toContain('AKIAIOSFODNN7EXAMPLE');
     const parsed = dist.parseShell('echo hi');

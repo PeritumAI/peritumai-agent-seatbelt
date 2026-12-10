@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgv } from './args.js';
 import { packageJsonUrl } from './bundled.js';
 import { runInit } from './commands/init.js';
+import { handleClaudeText, handleCursorText } from './commands/hook.js';
 import { runLog } from './commands/log.js';
-import { handleClaudeText } from './commands/hook.js';
 import { listedRules, rulesJson, rulesTable } from './commands/rules.js';
 import { formatRulesTest } from './commands/rulestest.js';
 import { runStatus } from './commands/status.js';
@@ -54,8 +54,9 @@ function dispatch(argv: string[], io: Stdio): number | Promise<number> {
   }
   const name = parsed.command.join(' ');
   if (parsed.command[0] === 'hook') {
-    if ((parsed.positionals[0] ?? '') !== 'claude') return 0;
-    return readStdin(2000).then((text) => handleClaudeText(text, io));
+    const agent = parsed.positionals[0] ?? '';
+    if (agent !== 'claude' && agent !== 'cursor') return 0;
+    return readStdin(2000).then((text) => (agent === 'cursor' ? handleCursorText(text, io) : handleClaudeText(text, io)));
   }
   if (parsed.command[0] === 'init') return runInit(parsed.flags, io);
   if (parsed.command[0] === 'uninstall') return runUninstall(parsed.flags, io);

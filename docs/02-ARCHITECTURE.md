@@ -30,7 +30,7 @@ export function loadRules(opts: { projectRoot: string; userConfigDir?: string })
 export function decide(event: AgentEvent, rules: RuleSet, ctx: DecideContext): Decision;
 export function parseShell(command: string, opts?: { shell?: 'posix'|'powershell'|'cmd' }): ParsedCommand;
 export function maskDeep(value: unknown): { value: unknown; firedRuleIds: string[] };
-export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision) → { stdout, exitCode }
+export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision, event?) → { stdout, exitCode }
 ```
 `DecideContext` = project root, current git branch lookup (a string or a function; the function runs only when a git rule reads the branch), file-exists check (injected; tests fake them), optional `blackBox`, optional `snapshotFailed`. The branch lookup reads `.git/HEAD`. It does not start a git process.
 

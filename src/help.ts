@@ -23,9 +23,10 @@ Options:
 Add a pre-action hook so Seatbelt can stop the most dangerous commands before the agent runs them. Nothing leaves this computer.
 
   --claude   Claude Code PreToolUse hook
-  --user     User settings (~/.claude/settings.json) instead of the project
+  --cursor   Cursor shell, MCP, read, and Write/Delete hooks
+  --user     User settings instead of the project
   --yes      Apply the hook changes without asking
-  --strict   Also set onFailure to block. A crash or a timeout then stops the tool call.`,
+  --strict   Claude Code: onFailure block. Cursor: failClosed true. A crash or a timeout then stops the action.`,
   hook: `Usage: seatbelt hook <agent>
 
 Called by the agent. Not interactive. Prints a decision only when one is needed.`,
@@ -45,9 +46,9 @@ Show recent blocks and asks.`,
   status: `Usage: seatbelt status
 
 Show whether hooks are installed, the fingerprint, the rules version and the last block.`,
-  uninstall: `Usage: seatbelt uninstall [--user] [--yes]
+  uninstall: `Usage: seatbelt uninstall [--claude] [--cursor] [--user] [--yes]
 
-Remove only Seatbelt's hook entries.`,
+Remove only Seatbelt's hook entries. With neither --claude nor --cursor, both are removed.`,
 };
 
 export function helpText(command: string[]): string {

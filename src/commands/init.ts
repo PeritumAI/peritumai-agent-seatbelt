@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { planClaudeInstall } from '../agents/claude-settings.js';
+import { planClaudeInstall, type HookPlan } from '../agents/claude-settings.js';
+import { planCursorInstall } from '../agents/cursor-settings.js';
 import { findProjectRoot } from '../engine/paths.js';
 import { unifiedDiff } from '../io/diff.js';
 import { rememberFile } from '../io/fingerprint.js';
@@ -31,45 +32,51 @@ function flagsOf(flags: Record<string, string | true>) {
   };
 }
 
+function remember(projectRoot: string, plan: HookPlan): void {
+  const current = plan.changed ? plan.after : readText(plan.file);
+  if (current !== undefined) rememberFile(projectRoot, plan.file, current);
+}
+
 export function runInit(flags: Record<string, string | true>, io: Stdio): number {
   const chosen = flagsOf(flags);
   if (!chosen.claude && !chosen.cursor) {
-    io.stderr.write('Seatbelt: pass --claude to install the Claude Code hook.\n');
+    io.stderr.write('Seatbelt: pass --claude or --cursor to install a hook.\n');
     return 1;
   }
-  if (chosen.cursor && !chosen.claude) {
-    io.stderr.write('seatbelt init --cursor is not available yet.\n');
-    return 1;
-  }
-  if (chosen.cursor) io.stderr.write('seatbelt init --cursor is not available yet.\n');
   const projectRoot = findProjectRoot(io.cwd);
   const bin = runtimeBin();
-  const plan = planClaudeInstall({
+  const opts = {
     projectRoot,
     user: chosen.user,
     home: os.homedir(),
     nodePath: bin.nodePath,
     cliPath: bin.cliPath,
     strict: chosen.strict,
-  });
-  if (plan.error) {
-    io.stderr.write(`${plan.error}\n`);
+  };
+  const plans: HookPlan[] = [];
+  if (chosen.claude) plans.push(planClaudeInstall(opts));
+  if (chosen.cursor) plans.push(planCursorInstall(opts));
+  const failed = plans.find((plan) => plan.error);
+  if (failed?.error) {
+    io.stderr.write(`${failed.error}\n`);
     return 1;
   }
-  if (plan.blackBox) {
+  if (plans.some((plan) => plan.blackBox)) {
     io.stdout.write('Black Box already includes Seatbelt. No hooks were changed.\n');
     return 0;
   }
   const ignore = planGitignore(projectRoot);
-  if (!plan.changed && !ignore.changed) {
+  const changed = plans.filter((plan) => plan.changed);
+  if (changed.length === 0 && !ignore.changed) {
     mkdirSync(path.join(projectRoot, '.seatbelt'), { recursive: true });
-    const current = readText(plan.file) ?? '';
-    rememberFile(projectRoot, plan.file, current);
-    io.stdout.write(`Seatbelt is already installed in ${plan.file}.\n`);
+    for (const plan of plans) remember(projectRoot, plan);
+    io.stdout.write(`Seatbelt is already installed in ${plans.map((plan) => plan.file).join(', ')}.\n`);
     return 0;
   }
-  io.stdout.write(`${INTRO.replace('{file}', plan.file)}\n`);
-  if (plan.changed) io.stdout.write(unifiedDiff(plan.file, plan.before, plan.after));
+  for (const plan of changed) {
+    io.stdout.write(`${INTRO.replace('{file}', plan.file)}\n`);
+    io.stdout.write(unifiedDiff(plan.file, plan.before, plan.after));
+  }
   if (ignore.changed) {
     const owned = new Set(ignore.before.split(/\r?\n/).map((item) => item.trim()));
     const added = ignore.after
@@ -86,16 +93,17 @@ export function runInit(flags: Record<string, string | true>, io: Stdio): number
     }
   }
   try {
-    if (plan.changed) writeText(plan.file, plan.after);
+    for (const plan of changed) writeText(plan.file, plan.after);
     if (ignore.changed) writeText(ignore.file, ignore.after);
     mkdirSync(path.join(projectRoot, '.seatbelt'), { recursive: true });
-    rememberFile(projectRoot, plan.file, plan.changed ? plan.after : (readText(plan.file) ?? ''));
+    for (const plan of plans) remember(projectRoot, plan);
   } catch (error) {
     io.stderr.write(`Seatbelt: could not write the hook settings (${error instanceof Error ? error.message : 'error'}).\n`);
     return 1;
   }
   if (!chosen.yes) askForTeamConfig(projectRoot, io);
-  io.stdout.write(`Seatbelt hook installed in ${plan.file}.\n`);
+  const where = changed.length > 0 ? changed : plans;
+  io.stdout.write(`Seatbelt hook installed in ${where.map((plan) => plan.file).join(', ')}.\n`);
   return 0;
 }
 

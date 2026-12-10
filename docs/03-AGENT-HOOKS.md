@@ -127,20 +127,23 @@ The adapter maps `PreToolUse` and `PreSkillShellCommand` to `pre_tool`. Every ot
 
 Configuration file: `.cursor/hooks.json` in the project, or `~/.cursor/hooks.json` for `--user`. `"version": 1` is required. Enterprise also uses macOS `/Library/Application Support/Cursor/hooks.json`, Linux/WSL `/etc/cursor/hooks.json`, and Windows `C:\ProgramData\Cursor\hooks.json`. Seatbelt does not edit enterprise or team dashboard hooks. Project and user hooks merge with them; `deny` beats `ask` beats `allow`. `user_message` and `agent_message` from several hooks are concatenated, so keep ours short.
 
-There is no `args` array. `command` is one string. On Windows the desktop app runs that string with PowerShell and pipes the JSON in; a Node program reads stdin (a `.ps1` reads `$input`). Quote paths that contain spaces. Set `"timeout": 10` (the documented default is "platform default", not a number). Leave `failClosed` unset until the owner answers the Phase 0 question. Unset means a crash, a timeout, a non-zero exit other than 2, or empty stdout lets the action through. Invalid JSON on a permission hook blocks even then, so stdout is either empty or one JSON object.
+There is no `args` array. `command` is one string. On Windows the desktop app runs that string with PowerShell and pipes the JSON in; a Node program reads stdin (a `.ps1` reads `$input`). A quoted path is not a command in PowerShell until `&` calls it, so `init` writes `& "C:/…/node.exe" "…/cli.js" hook cursor` on Windows and the quoted string without `&` on macOS and Linux. Set `"timeout": 10` (the documented default is "platform default", not a number). Leave `failClosed` unset. `init --strict` sets `"failClosed": true` on each Seatbelt entry. Unset means a crash, a timeout, a non-zero exit other than 2, or empty stdout lets the action through. Invalid JSON on a permission hook blocks even then, so stdout is either empty or one JSON object.
+
+Phase 4 re-check of the Agents Window page on 2026-12-10: the event list is unchanged. `preToolUse` still accepts `ask` and does not enforce it. `beforeReadFile` is still `allow` | `deny` only. Cloud agents still defer `beforeMCPExecution` except on self-hosted workers. The Terminal UI page still says last updated 2026-12-08 and is still not a v1 adapter.
 
 ```json
 {
   "version": 1,
   "hooks": {
-    "beforeShellExecution": [{ "command": "<node> <cli> hook cursor", "timeout": 10 }],
-    "beforeMCPExecution": [{ "command": "<node> <cli> hook cursor", "timeout": 10 }],
-    "beforeReadFile": [{ "command": "<node> <cli> hook cursor", "timeout": 10 }]
+    "beforeShellExecution": [{ "command": "& \"C:/Program Files/nodejs/node.exe\" \"C:/path/to/dist/cli.js\" hook cursor", "timeout": 10 }],
+    "beforeMCPExecution": [{ "command": "& \"C:/Program Files/nodejs/node.exe\" \"C:/path/to/dist/cli.js\" hook cursor", "timeout": 10 }],
+    "beforeReadFile": [{ "command": "& \"C:/Program Files/nodejs/node.exe\" \"C:/path/to/dist/cli.js\" hook cursor", "timeout": 10 }],
+    "preToolUse": [{ "command": "& \"C:/Program Files/nodejs/node.exe\" \"C:/path/to/dist/cli.js\" hook cursor", "timeout": 10, "matcher": "^(Write|Delete)$" }]
   }
 }
 ```
 
-That is the v1 install list from the product spec. It is not sufficient for every Cursor QA step: see "Ask and file tools" below. Do not add `preToolUse` until the owner chooses.
+That is mapping B. The `&` is the Windows form. macOS and Linux omit it. `preToolUse` is limited to `Write` and `Delete` so a shell ask is not turned into a deny by the hook that cannot ask.
 
 ### Input
 
@@ -182,15 +185,15 @@ Every session hook gets `conversation_id` (map to `sessionId`), `generation_id`,
 | `preToolUse` | not enforced | Every tool, including `Write` and `Delete`, before it runs |
 | `afterFileEdit` | no (too late to block) | After an edit; `edits` hold old and new text |
 
-The QA script's "read `.env` → ask" and "edit `.claude/settings.json` → blocked" therefore do not both fall out of the three-hook install. `beforeReadFile` cannot ask. A settings edit done with the Write tool is not visible to `beforeShellExecution`; blocking it before the write means installing `preToolUse`. Owner decision, Phase 0 report. Until that answer, `init --cursor` stays on the three hooks above.
+Owner mapping B (phase 0, applied in phase 4): `init --cursor` installs the three permission hooks plus `preToolUse` for `Write` and `Delete`. Where Cursor cannot ask (`beforeReadFile`, `preToolUse`), Seatbelt turns an ask into a deny and says why: "Seatbelt can't ask in Cursor for this action, so it was blocked. Run it yourself, or allow it in `.seatbelt/config.json`." Shell and MCP still ask. A read of `.env` is therefore blocked on this surface, not asked. Editing `.cursor/hooks.json` or `.claude/settings.json` with Write is denied by `SB-TAMPER-FILE`.
 
-Grok Build also loads `.claude/settings.json` when Settings → Agents → Third-Party Imports is on (the default). `PreToolUse` maps to `preToolUse`, `Bash` maps to `Shell`, and `Edit` maps to `Write`. Both Claude's `hookSpecificOutput.permissionDecision` and the flat `permission` object are accepted on that path. `Glob` is not mapped. Because the mapped event is `preToolUse`, an `ask` from a Claude-format hook is the decision this surface does not enforce. `deny` and exit 2 still block. A developer who runs the Agents Window with only `init --claude` gets denies, and does not get asks, until this is settled.
+Grok Build also loads `.claude/settings.json` when Settings → Agents → Third-Party Imports is on (the default). `PreToolUse` maps to `preToolUse`, `Bash` maps to `Shell`, and `Edit` maps to `Write`. Both Claude's `hookSpecificOutput.permissionDecision` and the flat `permission` object are accepted on that path. `Glob` is not mapped. Because the mapped event is `preToolUse`, an `ask` from a Claude-format hook is the decision this surface does not enforce. `deny` and exit 2 still block. A developer who runs the Agents Window with only `init --claude` gets denies, and does not get asks.
 
 ### Agents Window events Seatbelt does not install
 
 `sessionStart`, `sessionEnd`, `postToolUse`, `postToolUseFailure`, `subagentStart`, `subagentStop`, `afterShellExecution`, `afterMCPExecution`, `afterFileEdit`, `beforeSubmitPrompt`, `preCompact`, `stop`, `afterAgentResponse`, `afterAgentThought`, `beforeTabFileRead`, `afterTabFileEdit`, `workspaceOpen`.
 
-`subagentStart` has no `ask` (`ask` is treated as `deny`). Tab hooks are inline completion, not the agent. Cloud agents run the project file's command hooks and do not load `~/.cursor/hooks.json`. They also skip `beforeMCPExecution` except on self-hosted workers.
+`subagentStart` has no `ask` (`ask` is treated as `deny`). Tab hooks are inline completion, not the agent. Cloud agents run the project file's command hooks and do not load `~/.cursor/hooks.json`. `beforeMCPExecution` stays deferred while a cloud agent can still start in a read-only environment; it fires on self-hosted workers.
 
 ## 3. Terminal UI (not a v1 adapter yet)
 
@@ -200,7 +203,7 @@ Stdin uses camelCase `hookEventName`, `sessionId`, `cwd`, `workspaceRoot`, and f
 
 A `PreToolUse` decision is `{ "decision": "deny", "reason": "..." }`. Exit 0 allows. Exit 2 denies. The page says only an explicit deny blocks. Timeouts, crashes, and malformed output fail open unless `"failClosed": true` (Claude's spelling of that is `"onFailure": "block"`). The default timeout for `PreToolUse` is **5 seconds**, not 600. The page does not describe `ask`.
 
-A hook command installed for Claude Code or the Agents Window can be started by this surface with the other stdin shape. Claude's `permissionDecision` JSON is not the Terminal UI's `decision` object. Treat cross-surface braking as unsupported until there is an adapter. Phase 0 asks the owner to confirm the Terminal UI waits for Phase 6.
+A hook command installed for Claude Code or the Agents Window can be started by this surface with the other stdin shape. Claude's `permissionDecision` JSON is not the Terminal UI's `decision` object. Treat cross-surface braking as unsupported. The owner confirmed this adapter waits (Phase 6 or v1.1). Re-checked 2026-12-10: the page still does not describe `ask`.
 
 Events listed: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied`, `Stop`, `StopFailure`, `Notification`, `SubagentStart`, `SubagentStop`, `PreCompact`, `PostCompact`.
 
