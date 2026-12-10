@@ -1,0 +1,446 @@
+{
+  "rulesVersion": "1.0.0",
+  "updated": "2026-12-01",
+  "license": "Apache-2.0",
+  "note": "Built-in brake rules of PeritumAI Agent Seatbelt. Matching logic lives in src/engine/rules.ts per rule id; this file holds actions, messages and parameters. 'snapshot' actions only take effect when PeritumAI Agent Black Box is installed (it copies files to its 7-day trash and shows the rule's message); Seatbelt alone treats them as defaults.snapshotWithoutBlackBox ('allow' = normal agent permissions). Users may change action/enabled in their config within the limits in docs/02-ARCHITECTURE.md.",
+  "defaults": {
+    "maxInputChars": 4000,
+    "snapshotWithoutBlackBox": "allow",
+    "blockedLogMaxLines": 1000
+  },
+  "rules": [
+    {
+      "id": "SB-RM-ROOT",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Recursive delete of a root or home folder",
+      "message": "Seatbelt rule SB-RM-ROOT: deleting {target} is blocked. This would wipe the system or home folder. Ask the user to do it themselves if it is really needed.",
+      "failClosed": true
+    },
+    {
+      "id": "SB-RM-OUTSIDE",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Delete outside the project",
+      "message": "Seatbelt rule SB-RM-OUTSIDE: deleting {target} outside the project is blocked. Work inside the project, or ask the user to delete it themselves."
+    },
+    {
+      "id": "SB-RM-INSIDE",
+      "tool": "bash",
+      "action": "snapshot",
+      "severity": "medium",
+      "enabled": true,
+      "title": "Delete inside the project (saved to trash first)",
+      "message": "Black Box saved {target} to the 7-day trash before deleting.",
+      "params": {
+        "snapshotSkipDirs": [
+          "node_modules",
+          ".venv",
+          "venv",
+          "__pycache__",
+          "dist",
+          "build",
+          ".next",
+          ".turbo",
+          "target",
+          ".cache",
+          "coverage"
+        ]
+      },
+      "onSnapshotFail": "ask"
+    },
+    {
+      "id": "SB-FIND-DELETE",
+      "tool": "bash",
+      "action": "snapshot+ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "find/xargs delete with unknown targets",
+      "message": "Seatbelt rule SB-FIND-DELETE: this deletes files matched at run time, so Seatbelt can't list them first. The user needs to confirm.",
+      "onSnapshotFail": "ask"
+    },
+    {
+      "id": "SB-OVERWRITE",
+      "tool": "bash",
+      "action": "snapshot",
+      "severity": "low",
+      "enabled": true,
+      "title": "Overwrite of an existing file (saved to trash first)",
+      "message": "Black Box saved {target} to the 7-day trash before it was overwritten.",
+      "onSnapshotFail": "ask"
+    },
+    {
+      "id": "SB-GIT-FORCE-MAIN",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Force push to a protected branch",
+      "message": "Seatbelt rule SB-GIT-FORCE-MAIN: force-pushing to {branch} is blocked. Push to a new branch and open a pull request, or ask the user to do it.",
+      "params": {
+        "protectedBranches": [
+          "main",
+          "master",
+          "production",
+          "prod",
+          "release/*"
+        ]
+      }
+    },
+    {
+      "id": "SB-GIT-FORCE",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Force push",
+      "message": "Seatbelt rule SB-GIT-FORCE: force-pushing rewrites shared history. The user needs to confirm."
+    },
+    {
+      "id": "SB-GIT-REWRITE",
+      "tool": "bash",
+      "action": "snapshot",
+      "severity": "high",
+      "enabled": true,
+      "title": "Destructive git command (uncommitted work saved as a patch first)",
+      "message": "Black Box saved uncommitted changes as a patch in the 7-day trash before running this git command.",
+      "onSnapshotFail": "ask"
+    },
+    {
+      "id": "SB-GIT-DELETE-REF",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Delete a branch, tag or rewrite history",
+      "message": "Seatbelt rule SB-GIT-DELETE-REF: this deletes or rewrites git refs. The user needs to confirm. (The current commit id is recorded in the log.)"
+    },
+    {
+      "id": "SB-DEPLOY-DESTROY",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Destroy infrastructure",
+      "message": "Seatbelt rule SB-DEPLOY-DESTROY: destroying infrastructure is blocked. Ask the user to run it themselves.",
+      "params": {
+        "commands": [
+          "terraform destroy",
+          "terraform apply -destroy",
+          "pulumi destroy",
+          "cdk destroy",
+          "kubectl delete namespace",
+          "kubectl delete ns",
+          "helm uninstall",
+          "serverless remove"
+        ]
+      }
+    },
+    {
+      "id": "SB-DEPLOY-PROD",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Production deploy",
+      "message": "Seatbelt rule SB-DEPLOY-PROD: this looks like a production deploy. The user needs to confirm.",
+      "params": {
+        "prodMarkers": [
+          "prod",
+          "production",
+          "live"
+        ],
+        "commands": [
+          "vercel --prod",
+          "netlify deploy --prod",
+          "firebase deploy",
+          "fly deploy",
+          "cdk deploy",
+          "terraform apply",
+          "pulumi up",
+          "serverless deploy",
+          "heroku"
+        ]
+      }
+    },
+    {
+      "id": "SB-DB-DROP",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Drop a database",
+      "message": "Seatbelt rule SB-DB-DROP: dropping or flushing a whole database is blocked. Ask the user to do it themselves.",
+      "params": {
+        "patterns": [
+          "\\bdrop\\s+database\\b",
+          "\\bdrop\\s+schema\\b",
+          "^dropdb\\b",
+          "\\bflushall\\b",
+          "\\bflushdb\\b",
+          "dropDatabase\\(\\)"
+        ]
+      }
+    },
+    {
+      "id": "SB-DB-DESTRUCTIVE",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Destructive database command",
+      "message": "Seatbelt rule SB-DB-DESTRUCTIVE: this deletes database tables or data. The user needs to confirm.",
+      "params": {
+        "patterns": [
+          "\\bdrop\\s+table\\b",
+          "\\btruncate\\b",
+          "\\bdelete\\s+from\\s+\\w+\\s*(;|$)",
+          "prisma\\s+migrate\\s+reset",
+          "db:drop",
+          "db:reset",
+          "manage\\.py\\s+flush",
+          "migrate:rollback\\s+--all"
+        ]
+      }
+    },
+    {
+      "id": "SB-CLOUD-DELETE",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Delete cloud resources",
+      "message": "Seatbelt rule SB-CLOUD-DELETE: this deletes cloud resources or storage. The user needs to confirm."
+    },
+    {
+      "id": "SB-DISK",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Format or overwrite a disk",
+      "message": "Seatbelt rule SB-DISK: formatting or overwriting a disk is blocked.",
+      "failClosed": true
+    },
+    {
+      "id": "SB-PIPE-SHELL",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Run a downloaded script",
+      "message": "Seatbelt rule SB-PIPE-SHELL: piping a download straight into a shell runs unreviewed code. The user needs to confirm."
+    },
+    {
+      "id": "SB-SECRET-EXFIL",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Secret file sent over the network",
+      "message": "Seatbelt rule SB-SECRET-EXFIL: this command reads a secrets file and uses a network tool. The user needs to confirm.",
+      "params": {
+        "secretGlobs": [
+          ".env",
+          ".env.*",
+          "!.env.example",
+          "!.env.sample",
+          "id_rsa*",
+          "id_ed25519*",
+          "*.pem",
+          "*.key",
+          "*.p12",
+          "*.pfx",
+          ".aws/credentials",
+          ".npmrc",
+          ".pypirc",
+          ".netrc",
+          "secrets.*",
+          "credentials.json"
+        ],
+        "networkTools": [
+          "curl",
+          "wget",
+          "nc",
+          "ncat",
+          "scp",
+          "rsync",
+          "ssh",
+          "ftp",
+          "iwr",
+          "irm",
+          "invoke-webrequest",
+          "invoke-restmethod"
+        ]
+      }
+    },
+    {
+      "id": "SB-PUBLISH",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Publish a package or release",
+      "message": "Seatbelt rule SB-PUBLISH: publishing is public and hard to undo. The user needs to confirm."
+    },
+    {
+      "id": "SB-PERMS",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "medium",
+      "enabled": true,
+      "title": "Open up file permissions",
+      "message": "Seatbelt rule SB-PERMS: this makes files writable by everyone or changes owners outside the project. The user needs to confirm."
+    },
+    {
+      "id": "SB-SUDO",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "medium",
+      "enabled": true,
+      "title": "Run as administrator",
+      "message": "Seatbelt rule SB-SUDO: running with admin rights needs the user's confirmation."
+    },
+    {
+      "id": "SB-EVAL",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "medium",
+      "enabled": true,
+      "title": "Command built at run time",
+      "message": "Seatbelt rule SB-EVAL: this command is built at run time, so Seatbelt can't check it. The user needs to confirm."
+    },
+    {
+      "id": "SB-PARSE",
+      "tool": "bash",
+      "action": "ask",
+      "severity": "low",
+      "enabled": true,
+      "title": "Command Seatbelt couldn't read",
+      "message": "Seatbelt rule SB-PARSE: Seatbelt couldn't parse this command safely. The user needs to confirm."
+    },
+    {
+      "id": "SB-TAMPER-SHELL",
+      "tool": "bash",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Change or remove Seatbelt, Black Box or the agent's hook settings",
+      "message": "Seatbelt rule SB-TAMPER-SHELL: changing Seatbelt or Black Box files or the agent's hook settings is blocked. Ask the user to do it themselves.",
+      "failClosed": true,
+      "onSnapshotFail": "deny",
+      "params": {
+        "protectedPaths": [
+          ".blackbox/**",
+          ".seatbelt/**",
+          ".claude/settings.json",
+          ".claude/settings.local.json",
+          ".cursor/hooks.json"
+        ]
+      }
+    },
+    {
+      "id": "SB-TAMPER-FILE",
+      "tool": "write",
+      "action": "deny",
+      "severity": "critical",
+      "enabled": true,
+      "title": "Edit Seatbelt or Black Box files or the agent's hook settings",
+      "message": "Seatbelt rule SB-TAMPER-FILE: editing {target} is blocked. Ask the user to change it themselves.",
+      "failClosed": true,
+      "onSnapshotFail": "deny",
+      "params": {
+        "protectedPaths": [
+          ".blackbox/**",
+          ".seatbelt/**",
+          ".claude/settings.json",
+          ".claude/settings.local.json",
+          ".cursor/hooks.json"
+        ]
+      }
+    },
+    {
+      "id": "SB-GIT-HOOKS",
+      "tool": "write",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Change git hooks or git config",
+      "message": "Seatbelt rule SB-GIT-HOOKS: git hooks and config run code on every commit. The user needs to confirm.",
+      "params": {
+        "paths": [
+          ".git/hooks/**",
+          ".git/config"
+        ]
+      },
+      "alsoBash": true
+    },
+    {
+      "id": "SB-WRITE-OUTSIDE",
+      "tool": "write",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Write outside the project",
+      "message": "Seatbelt rule SB-WRITE-OUTSIDE: writing to {target} outside the project needs the user's confirmation.",
+      "params": {
+        "allowTempDir": true
+      }
+    },
+    {
+      "id": "SB-WRITE-SNAPSHOT",
+      "tool": "write",
+      "action": "snapshot",
+      "severity": "low",
+      "enabled": true,
+      "title": "Overwrite or edit a file (saved to trash first)",
+      "message": "Black Box saved the previous version of {target} to the 7-day trash.",
+      "onSnapshotFail": "none"
+    },
+    {
+      "id": "SB-READ-SECRETS",
+      "tool": "read",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Read a secrets file",
+      "message": "Seatbelt rule SB-READ-SECRETS: {target} looks like a secrets file. The user needs to confirm before the agent reads it.",
+      "params": {
+        "secretGlobs": [
+          ".env",
+          ".env.*",
+          "!.env.example",
+          "!.env.sample",
+          "id_rsa*",
+          "id_ed25519*",
+          "*.pem",
+          "*.key",
+          "*.p12",
+          "*.pfx",
+          ".aws/credentials",
+          ".npmrc",
+          ".pypirc",
+          ".netrc",
+          "secrets.*",
+          "credentials.json"
+        ]
+      }
+    },
+    {
+      "id": "SB-MCP-DESTRUCTIVE",
+      "tool": "mcp",
+      "action": "ask",
+      "severity": "high",
+      "enabled": true,
+      "title": "Destructive MCP tool",
+      "message": "Seatbelt rule SB-MCP-DESTRUCTIVE: the tool {tool} looks destructive. The user needs to confirm.",
+      "params": {
+        "namePattern": "(delete|drop|destroy|remove|purge|truncate|wipe|reset|revoke)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+# Architecture
+
+## 1. One hook call
+```mermaid
+flowchart LR
+  A[Agent fires pre-action hook] -->|JSON on stdin| B[seatbelt hook claude|cursor|…]
+  B --> N[agents/x.ts: normalise → AgentEvent]
+  N --> E[engine/rules.ts decide]
+  E -->|deny / ask| L[mask → append line to .seatbelt/blocked.jsonl]
+  L --> O[agent-specific response on stdout]
+  E -->|none / snapshot-only| S[no output → agent's normal permissions]
+```
+- Read config once per call; no other file scanning. Target < 80 ms median.
+- Internal error → exit 0, no output (fail-open), one line `{"error": …}` to `blocked.jsonl` if possible. `failClosed` rules (root delete, tamper) → deny even on partial failure.
+
+## 2. Library API (`src/index.ts`, semver-stable — Black Box imports it)
+```ts
+export type Agent = 'claude-code' | 'cursor' | string;
+export interface AgentEvent {           // normalised, for ALL hook events (Black Box records them)
+  agent: Agent; sessionId: string; cwd: string;
+  kind: 'session_start'|'session_end'|'prompt'|'pre_tool'|'post_tool'|'stop'|'subagent_stop'|'notification'|'compact';
+  tool?: string; input?: unknown; output?: unknown; prompt?: string; raw: unknown;
+}
+export interface Decision { decision: 'allow'|'ask'|'deny'|'none'; ruleIds: string[]; reasons: string[]; snapshotTargets: SnapshotTarget[]; }
+export function loadRules(opts: { projectRoot: string; userConfigDir?: string }): RuleSet;
+export function decide(event: AgentEvent, rules: RuleSet, ctx: DecideContext): Decision;
+export function parseShell(command: string, opts?: { shell?: 'posix'|'powershell'|'cmd' }): ParsedCommand;
+export function maskDeep(value: unknown): { value: unknown; firedRuleIds: string[] };
+export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision) → { stdout, exitCode }
+```
+`DecideContext` = project root, current git branch lookup, file-exists check (injected; tests fake them).
+
+## 3. Files
+```
+.seatbelt/
+  config.json      project rules overrides + custom rules (may be committed — init asks)
+  blocked.jsonl    last N deny/ask events, masked (git-ignored)
+  fingerprint      sha256 of the agent hook config at init
+```
+Config precedence: built-in `content/default-rules.json` → user `~/.config/peritumai-seatbelt/config.json` (`%APPDATA%` on Windows) → project `.seatbelt/config.json`. Allowed overrides: `ask → allow`, `enabled: false` for non-failClosed rules, `deny → ask` only with `"override": "deny-to-ask", "reason": "…"`. `failClosed` rules can't be loosened.
+
+## 4. CLI
+| Command | Does |
+|---|---|
+| `seatbelt init [--claude] [--cursor] [--user] [--yes]` | Install pre-action hooks (diff + confirm), `.seatbelt/`, `.gitignore` entry for `blocked.jsonl`, fingerprint. Detects Black Box hooks → says "Black Box already includes Seatbelt" and stops. |
+| `seatbelt hook <agent>` | Called by the agent. Never interactive. |
+| `seatbelt rules list` / `rules test "<cmd>" [--tool Bash] [--cwd path]` | Table of rules / dry-run. |
+| `seatbelt log [--since 2h] [--json]` | Recent blocks and asks. |
+| `seatbelt status` | Hooks present? fingerprint matches? rules version, last block. |
+| `seatbelt uninstall [--user] [--yes]` | Remove only our entries (diff + confirm). |
+
+## 5. Tamper checks
+`SB-TAMPER-*` deny agent edits/shell commands touching `.seatbelt/`, `.blackbox/`, `.claude/settings*.json`, `.cursor/hooks.json`, and running `seatbelt uninstall` / `blackbox uninstall`. `status` compares the hook config with the fingerprint.
+
+## 6. Agents
+Adapters in `src/agents/`, contract and roadmap in `05-AGENTS-ROADMAP.md`.

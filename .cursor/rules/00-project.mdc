@@ -1,0 +1,11 @@
+---
+description: Project overview, stack and hard rules for PeritumAI Agent Seatbelt
+alwaysApply: true
+---
+
+- Product: Node + TypeScript CLI and library that brakes dangerous AI-agent actions through pre-action hooks (deny / ask). PeritumAI Agent Black Box imports the library API (`src/index.ts`) — keep it semver-stable. Specs in `docs/`, instructions in `AGENTS.md`.
+- Zero runtime dependencies; ESM; `dist/cli.js` + `dist/index.js` with types; Node >= 22.
+- Hooks fail open on internal errors except `failClosed` rules; never crash the agent; finish < 1 s, target < 80 ms median.
+- Mask secrets before writing `.seatbelt/blocked.jsonl`. No network, no telemetry.
+- Never install Seatbelt hooks into this repo's own agent config; tests use temp dirs.
+- `npm run lint && npm test && npm run build` before done. Commit, don't push or publish.

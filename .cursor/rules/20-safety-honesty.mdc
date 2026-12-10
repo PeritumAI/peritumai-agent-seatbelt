@@ -1,0 +1,10 @@
+---
+description: Safety and honesty rules for brakes and wording
+alwaysApply: true
+---
+
+- Never claim Seatbelt "makes agents safe", "prevents all damage" or is "unbreakable". Use "blocks common dangerous commands".
+- Default rules come only from `content/default-rules.json`; don't weaken a deny rule unless the task says so.
+- When in doubt whether a command is dangerous → `ask`, not silence.
+- Never return `allow` to Claude Code (silence = the agent's normal permissions). Cursor needs an explicit `allow` for silent pass-through — follow `docs/03-AGENT-HOOKS.md`.
+- Agent messages: "Seatbelt rule {ID}: …" + what to do instead; no secrets, no file contents.

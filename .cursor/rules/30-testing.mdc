@@ -1,0 +1,13 @@
+---
+description: Testing rules
+globs: src/**/*.ts, tests/**/*.ts
+alwaysApply: false
+---
+
+- `shellparse.ts` + `rules.ts`: the full table in `docs/04-RULES-ENGINE.md` §6 as a data-driven test (input → expected decision + rule id). Add a row for every bug found.
+- Config overrides: deny→allow refused; deny→ask needs override + reason; failClosed rules untouchable.
+- `mask.ts`: each Protect pattern has a positive and a negative sample; masked output never contains the original secret.
+- Agents: fixture stdin JSON for every event of each adapter → expected stdout/exit code; malformed JSON → fail-open (exit 0, no output).
+- init/uninstall: merge into a settings file that already has the user's own hooks; idempotent; uninstall leaves the user's hooks untouched.
+- Library API: a test imports `dist/index.js` the way Black Box will and calls `decide` on a fixture.
+- Performance: hook call median < 80 ms (report the number).

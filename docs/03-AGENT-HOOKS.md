@@ -1,0 +1,203 @@
+# Agent hook formats
+
+> **Seatbelt** installs only the pre-action hooks. The longer event lists below are what **Black Box** may record. Seatbelt's adapters still parse every event they claim, so Black Box can import them.
+
+**Verified 2026-12-10** against the current official docs. The 2026-12-01 text was written from memory; where it disagreed with these pages, this file now follows the pages.
+
+| Surface | Official page | Checked |
+|---|---|---|
+| Claude Code | https://code.claude.com/docs/en/hooks and https://code.claude.com/docs/en/hooks-guide | 2026-12-10 |
+| Grok Build Agents Window (this is the current target of `cursor.com/docs/hooks` and `cursor.com/docs/agent/hooks`; both return **308** to the next URL) | https://docs.grok.com/build/agents-window/hooks | 2026-12-10 |
+| Same product, Claude-config compatibility | https://docs.grok.com/build/agents-window/reference/third-party-hooks (page says last updated 2026-11-23) | 2026-12-10 |
+| Grok Build Terminal UI (a second hook surface; not the v1 Cursor adapter until the owner says so) | https://docs.grok.com/build/features/hooks (page says last updated 2026-12-08) | 2026-12-10 |
+
+v1 still means **Claude Code** plus the **Agents Window** (project `.cursor/hooks.json`). The Terminal UI is documented in §3 so Phase 3 and Phase 4 do not assume one JSON shape fits every Grok Build surface.
+
+## What changed since the 2026-12-01 draft
+
+- Claude `permissionDecision` is still `allow` / `deny` / `ask`, plus `defer` (non-interactive `claude -p` only). Seatbelt never returns `allow` or `defer`. Exit 0 with no JSON still means "no decision": the user's normal permission flow applies. That part of the draft was right.
+- Claude now has a separate **`PowerShell` tool**. On Windows without Git Bash it is the only shell tool; a `Bash`-only matcher never fires. Shell rules must run for `tool_name` `Bash` and `PowerShell`.
+- Claude command hooks support exec form: `"command"` plus `"args"`. Use it. On Windows the executable must be a real `.exe` (`node.exe` plus the script path). Shell form is what hits the quoting bugs.
+- Claude default command timeout is still **600 seconds**. A timed-out `PreToolUse` hook does **not** block unless `"onFailure": "block"` (Claude Code v2.1.295+). `"timeout": 10` stays. Whether `init` also writes `onFailure` is an owner question in the Phase 0 report; the examples below omit it.
+- Claude settings files are strict JSON. The hooks guide says trailing commas and comments are not allowed. `init` should refuse a file it cannot parse, and say so, rather than trying to keep comments.
+- Claude's current built-in tool list includes `Bash`, `PowerShell`, `Edit`, `Write`, `Read`, `Glob`, `Grep`, `Agent`, `Workflow`, `WebFetch`, `WebSearch`, and MCP names `mcp__<server>__<tool>`. The reference does not list `MultiEdit`. `Edit` has `replace_all`. `NotebookEdit` still appears in matcher examples. `Agent` is the subagent tool. `@` file mentions do not fire `PreToolUse`. Shell commands injected while a skill loads fire `PreSkillShellCommand`, not `PreToolUse`.
+- Agents Window response fields are **snake_case**: `user_message`, `agent_message`. The draft's `userMessage` / `agentMessage` is wrong for this surface.
+- Agents Window permission hooks (`beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `beforeTabFileRead`, `subagentStart`, `preToolUse`): **invalid JSON blocks** the action even when `failClosed` is false. Empty stdout is "no output": the action proceeds unless `failClosed` is true. A crash, a timeout, or an exit code other than 0 or 2 also proceeds unless `failClosed` is true. The draft's community note ("malformed JSON lets the command run") is the opposite of the current permission-hook rule.
+- `beforeShellExecution` and `beforeMCPExecution` accept `permission`: `allow` | `deny` | `ask`. `beforeReadFile` accepts only `allow` | `deny`. `preToolUse` accepts `ask` in the schema and **does not enforce it**. There is no separate "before file edit" event; `preToolUse` fires for `Write` and `Delete` before the tool runs, and `afterFileEdit` still fires after an edit.
+- The Terminal UI is a different contract (`decision` / `reason`, camelCase stdin fields, fail-open on malformed output, 5-second default on `PreToolUse`). It also reads `.claude/settings.json` and `.cursor/hooks.json`.
+
+## 1. Claude Code
+
+### Configuration
+
+Hook locations that Seatbelt's `init` / `uninstall` / fingerprint touch:
+
+| Location | Scope |
+|---|---|
+| `.claude/settings.json` | This project; may be committed |
+| `.claude/settings.local.json` | This project; Claude gitignores it when Claude writes a setting there |
+| `~/.claude/settings.json` | All projects on this machine (`--user`) |
+
+Managed policy, plugins, and skill/agent frontmatter also run hooks. Seatbelt does not edit those. Hook entries merge across user, project, and local files; they do not replace each other.
+
+Seatbelt installs one `PreToolUse` handler. Omit `matcher`, or set `"*"`, so every tool is visible (`Bash`, `PowerShell`, `Edit`, `Write`, `Read`, MCP). Do not set `if`. Do not use `npx`.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<absolute path to node.exe>",
+            "args": ["<absolute path to dist/cli.js>", "hook", "claude"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`<absolute path to node.exe>` is `process.execPath`. Exec form puts each argument in `args` with no shell quoting. That is the Windows-safe shape: `.cmd` shims cannot be spawned, and a shell-form command that is only quoted strings fails on PowerShell ("PowerShell started no program"). `shell` is ignored when `args` is set.
+
+`init` merges and never removes the user's other handlers. Mark ours so `uninstall` can find them: the `args` or `command` text contains `@peritumai/seatbelt` or the absolute `dist/cli.js` path. When Black Box is installed it replaces Seatbelt's entries (one hook call, same brakes). If those entries are already present, `init` prints "Black Box already includes Seatbelt's brakes" and stops.
+
+### Input (stdin JSON)
+
+Common fields include `session_id`, `transcript_path`, `cwd`, `hook_event_name`, and often `permission_mode` (`default`, `plan`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`). `prompt_id` is absent until the first user input. Subagent calls add `agent_id` and `agent_type`.
+
+`PreToolUse` adds `tool_name`, `tool_input`, `tool_use_id`. For an MCP tool, `mcp_server` is `{ name, source }` on Claude Code v2.1.274+; trust `source`, not the name prefix.
+
+Tool inputs the rules engine needs:
+
+- `Bash` and `PowerShell`: `tool_input.command` (string), optional `description`, `timeout`, `run_in_background`. Same shape. Match both names.
+- `Write`: `file_path`, `content`.
+- `Edit`: `file_path`, `old_string`, `new_string`, `replace_all`.
+- `Read`: `file_path`, optional `offset`, `limit`.
+- MCP: `tool_name` like `mcp__server__tool`.
+
+For `Write`, `Edit`, and `Read`, `file_path` is absolute. `~` and relative paths are expanded before the hook runs. On Windows the path uses backslashes even when the hook's shell shows `/c/project`. Compare with `path` APIs, not a forward-slash string prefix.
+
+`PostToolUse` adds `tool_response`. `UserPromptSubmit` adds `prompt`. `SessionStart` adds `source` (`startup`, `resume`, `clear`, `compact`, `fork`). `SessionEnd` adds `reason`.
+
+If `tool_name` is `MultiEdit`, keep treating it as an edit (older clients). The current reference lists `Edit` with `replace_all` instead.
+
+### Output (`PreToolUse`)
+
+Exit 0 and print one JSON object and nothing else:
+
+```json
+{ "hookSpecificOutput": { "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Seatbelt rule SB-RM-OUTSIDE: deleting outside the project is blocked. Ask the user to do it themselves if it is really needed." } }
+```
+
+| `permissionDecision` | Effect |
+|---|---|
+| `deny` | Tool call does not run. Reason is shown to the model. |
+| `ask` | User confirmation prompt. In auto mode the classifier can still deny some calls before that prompt. |
+| `allow` | Skips the normal permission prompt (deny rules and ask rules in the user's settings still apply). **Seatbelt never returns this.** |
+| `defer` | Only for non-interactive `-p`, and only for a single tool call. Interactive sessions ignore it. **Seatbelt never returns this.** |
+
+Exit 0 with no stdout, or with plain text, is success and **no decision**. The normal permission flow applies. Silence does not approve the call.
+
+Exit 2 blocks a `PreToolUse` call. Stderr is the reason. Use this when a `failClosed` rule hits an internal error and we still have to deny. Any other exit code, invalid JSON, a failed start, or a timeout does **not** block, unless the handler sets `"onFailure": "block"`. With that set, those failures block the tool call (v2.1.295+). Invalid JSON on exit 0 is a non-blocking error when `onFailure` is unset.
+
+When several `PreToolUse` hooks disagree, the order is `deny` > `defer` > `ask` > `allow`.
+
+Other events Seatbelt parses and does not decide: exit 0, no stdout.
+
+### Events (34)
+
+Seatbelt installs `PreToolUse` only. The draft's Black Box set is `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStop`, `SessionEnd`. The other events, for the Black Box owner to accept or skip:
+
+`Setup`, `InstructionsLoaded`, `UserPromptExpansion`, `PreSkillShellCommand`, `MessageDisplay`, `PermissionRequest`, `PostToolUseFailure`, `PostToolBatch`, `PermissionDenied`, `Notification`, `SubagentStart`, `TaskCreated`, `TaskCompleted`, `StopFailure`, `TeammateIdle`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `PreCompact`, `PostCompact`, `PreModelSwitch`, `PostModelSwitch`, `Elicitation`, `ElicitationResult`.
+
+`FileChanged` runs after a watched file changes and cannot block the write.
+
+## 2. Agents Window (v1 Cursor)
+
+Configuration file: `.cursor/hooks.json` in the project, or `~/.cursor/hooks.json` for `--user`. `"version": 1` is required. Enterprise also uses macOS `/Library/Application Support/Cursor/hooks.json`, Linux/WSL `/etc/cursor/hooks.json`, and Windows `C:\ProgramData\Cursor\hooks.json`. Seatbelt does not edit enterprise or team dashboard hooks. Project and user hooks merge with them; `deny` beats `ask` beats `allow`. `user_message` and `agent_message` from several hooks are concatenated, so keep ours short.
+
+There is no `args` array. `command` is one string. On Windows the desktop app runs that string with PowerShell and pipes the JSON in; a Node program reads stdin (a `.ps1` reads `$input`). Quote paths that contain spaces. Set `"timeout": 10` (the documented default is "platform default", not a number). Leave `failClosed` unset until the owner answers the Phase 0 question. Unset means a crash, a timeout, a non-zero exit other than 2, or empty stdout lets the action through. Invalid JSON on a permission hook blocks even then, so stdout is either empty or one JSON object.
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [{ "command": "<node> <cli> hook cursor", "timeout": 10 }],
+    "beforeMCPExecution": [{ "command": "<node> <cli> hook cursor", "timeout": 10 }],
+    "beforeReadFile": [{ "command": "<node> <cli> hook cursor", "timeout": 10 }]
+  }
+}
+```
+
+That is the v1 install list from the product spec. It is not sufficient for every Cursor QA step: see "Ask and file tools" below. Do not add `preToolUse` until the owner chooses.
+
+### Input
+
+Every session hook gets `conversation_id` (map to `sessionId`), `generation_id`, `model`, `model_id`, `model_params`, `hook_event_name`, `cursor_version`, `workspace_roots`, `user_email` (may be null; do not write it to the log), `transcript_path`.
+
+| Event | Extra fields |
+|---|---|
+| `beforeShellExecution` | `command` (string), `cwd`, `sandbox` (boolean) |
+| `beforeMCPExecution` | `tool_name`, `tool_input` (**string** of JSON params), `mcp_server_name`; HTTP/SSE also `url` and `mcp_server_url`; stdio also `command` (the server launch string, not the tool call) |
+| `beforeReadFile` | `file_path` (absolute), `content` (full file text — mask before any log line), `attachments` |
+| `preToolUse` | `tool_name` (`Shell`, `Read`, `Write`, `Grep`, `Delete`, `Task`, or `MCP:<tool_name>`), `tool_input` (**object**), `tool_use_id`, `cwd`, `agent_message` |
+| `afterFileEdit` | `file_path`, `edits`: `[{ old_string, new_string }]` |
+| `beforeSubmitPrompt` | `prompt`, `attachments` |
+| `stop` | `status` (`completed`, `aborted`, `error`), `loop_count` |
+
+### Output
+
+`beforeShellExecution` and `beforeMCPExecution`:
+
+```json
+{ "permission": "deny", "user_message": "Seatbelt blocked this command.", "agent_message": "Seatbelt rule SB-GIT-FORCE-MAIN: force-pushing to main is blocked. Push a branch and open a pull request, or ask the user to push." }
+```
+
+`permission` is `allow`, `deny`, or `ask`. Empty stdout (exit 0) lets the action through. That is the pass-through. The docs do not require `"permission": "allow"` for that, and a stray log line on stdout is invalid JSON, which **blocks**. Exit 2 is the same as `permission: "deny"`.
+
+`beforeReadFile` output is only `permission` `allow` | `deny` plus optional `user_message`. There is no `ask`. A response that does not match the schema blocks the read, so printing `"permission": "ask"` here is not a soft failure: it is a schema miss and the read is blocked. Print `deny`, or print nothing to let the read through.
+
+`preToolUse` output is `permission` `allow` | `deny`, optional `user_message`, `agent_message`, and `updated_input`. `ask` is in the schema and is not enforced.
+
+`beforeSubmitPrompt` uses `continue` (boolean) and `user_message`, not `permission`. Seatbelt does not install it.
+
+### Ask and file tools
+
+| Hook | `ask` | When it fires |
+|---|---|---|
+| `beforeShellExecution` | yes | Shell commands |
+| `beforeMCPExecution` | yes | MCP calls |
+| `beforeReadFile` | no | Agent reads, including the file body |
+| `preToolUse` | not enforced | Every tool, including `Write` and `Delete`, before it runs |
+| `afterFileEdit` | no (too late to block) | After an edit; `edits` hold old and new text |
+
+The QA script's "read `.env` → ask" and "edit `.claude/settings.json` → blocked" therefore do not both fall out of the three-hook install. `beforeReadFile` cannot ask. A settings edit done with the Write tool is not visible to `beforeShellExecution`; blocking it before the write means installing `preToolUse`. Owner decision, Phase 0 report. Until that answer, `init --cursor` stays on the three hooks above.
+
+Grok Build also loads `.claude/settings.json` when Settings → Agents → Third-Party Imports is on (the default). `PreToolUse` maps to `preToolUse`, `Bash` maps to `Shell`, and `Edit` maps to `Write`. Both Claude's `hookSpecificOutput.permissionDecision` and the flat `permission` object are accepted on that path. `Glob` is not mapped. Because the mapped event is `preToolUse`, an `ask` from a Claude-format hook is the decision this surface does not enforce. `deny` and exit 2 still block. A developer who runs the Agents Window with only `init --claude` gets denies, and does not get asks, until this is settled.
+
+### Agents Window events Seatbelt does not install
+
+`sessionStart`, `sessionEnd`, `postToolUse`, `postToolUseFailure`, `subagentStart`, `subagentStop`, `afterShellExecution`, `afterMCPExecution`, `afterFileEdit`, `beforeSubmitPrompt`, `preCompact`, `stop`, `afterAgentResponse`, `afterAgentThought`, `beforeTabFileRead`, `afterTabFileEdit`, `workspaceOpen`.
+
+`subagentStart` has no `ask` (`ask` is treated as `deny`). Tab hooks are inline completion, not the agent. Cloud agents run the project file's command hooks and do not load `~/.cursor/hooks.json`. They also skip `beforeMCPExecution` except on self-hosted workers.
+
+## 3. Terminal UI (not a v1 adapter yet)
+
+Personal hooks: `~/.grok/hooks/*.json`. Project hooks: `<repo>/.grok/hooks/*.json`, and they do not run until the user grants `/hooks-trust` or launches with `--trust`. The same loader also reads `.claude/settings.json` and `.cursor/hooks.json`, including camelCase Agents Window event names.
+
+Stdin uses camelCase `hookEventName`, `sessionId`, `cwd`, `workspaceRoot`, and for tools `toolName` and `toolInput`. The environment includes `GROK_HOOK_EVENT`, `GROK_HOOK_NAME`, `GROK_SESSION_ID`, `GROK_WORKSPACE_ROOT`.
+
+A `PreToolUse` decision is `{ "decision": "deny", "reason": "..." }`. Exit 0 allows. Exit 2 denies. The page says only an explicit deny blocks. Timeouts, crashes, and malformed output fail open unless `"failClosed": true` (Claude's spelling of that is `"onFailure": "block"`). The default timeout for `PreToolUse` is **5 seconds**, not 600. The page does not describe `ask`.
+
+A hook command installed for Claude Code or the Agents Window can be started by this surface with the other stdin shape. Claude's `permissionDecision` JSON is not the Terminal UI's `decision` object. Treat cross-surface braking as unsupported until there is an adapter. Phase 0 asks the owner to confirm the Terminal UI waits for Phase 6.
+
+Events listed: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied`, `Stop`, `StopFailure`, `Notification`, `SubagentStart`, `SubagentStop`, `PreCompact`, `PostCompact`.
+
+## 4. More agents
+
+See `05-AGENTS-ROADMAP.md`. One adapter per agent. Each new one gets a section here with the source link and the date it was checked.
