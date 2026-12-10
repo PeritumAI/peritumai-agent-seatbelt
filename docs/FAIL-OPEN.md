@@ -11,4 +11,14 @@ A hook must not take down the agent's session. These paths fail open (exit 0, no
 - `maskDeep` returns the original value and no rule ids if masking throws. A secret pattern that fails to compile is skipped and remembered in the in-process warning list. It is not printed during a hook.
 - Commands longer than `defaults.maxInputChars` are still parsed (up to 100,000 characters) and also match `SB-PARSE`, so the extra text is not silently ignored.
 
-`onSnapshotFail: "none"` does not ask and does not deny. When `ctx.snapshotFailed` is set and that policy applies, `decide` returns `snapshotFailed: true`. Phase 3 writes the `snapshot-failed` log line. This phase only returns the flag.
+`onSnapshotFail: "none"` does not ask and does not deny. When `ctx.snapshotFailed` is set and that policy applies, `decide` returns `snapshotFailed: true`. The Claude hook then appends one masked `snapshot-failed` line to `.seatbelt/blocked.jsonl`.
+
+Hook command (`seatbelt hook claude`):
+
+- Empty stdin, or a hook event that is not `pre_tool`: exit 0, no stdout, no log line.
+- Malformed or unrecognised JSON: exit 0, no stdout, one masked `{"error":…}` line in `.seatbelt/blocked.jsonl` when the project directory can be written.
+- Stdin still open after 2 seconds: exit 0, no decision. The partial input is discarded.
+- Config warnings are not printed. An invalid config layer is ignored, as in `loadRules`.
+- A failure while appending the log does not change the decision.
+- Any other thrown error: exit 0, no stdout, one error line when possible. If the raw input looks like a fail-closed case (root delete, disk wipe, or a protected settings path), exit 2 and print a short reason on stderr, with no stdout. That is the only hook exit code other than 0.
+- `init` refuses a settings file that is not strict JSON and leaves it unchanged.

@@ -41,7 +41,7 @@ export interface Decision {
   onSnapshotFail?: 'ask' | 'deny' | 'none';
   /**
    * Set when `ctx.snapshotFailed` is true and the applied policy is `none`.
-   * Phase 3 writes the snapshot-failed log line; this phase only returns the flag.
+   * The hook writes a `snapshot-failed` line to `.seatbelt/blocked.jsonl`.
    */
   snapshotFailed?: boolean;
 }

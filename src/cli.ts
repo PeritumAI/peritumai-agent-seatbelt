@@ -4,22 +4,22 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgv } from './args.js';
 import { packageJsonUrl } from './bundled.js';
-import { formatRulesTest } from './commands/rulestest.js';
+import { runInit } from './commands/init.js';
+import { runLog } from './commands/log.js';
+import { handleClaudeText } from './commands/hook.js';
 import { listedRules, rulesJson, rulesTable } from './commands/rules.js';
+import { formatRulesTest } from './commands/rulestest.js';
+import { runStatus } from './commands/status.js';
+import { runUninstall } from './commands/uninstall.js';
 import { decide } from './engine/decide.js';
 import { loadRules } from './engine/config.js';
 import { currentBranch, findProjectRoot } from './engine/paths.js';
 import { helpText } from './help.js';
+import { readConsoleLine, readStdin } from './io/stdin.js';
+import type { Stdio } from './io/stdio.js';
 import { shouldColor } from './ui/term.js';
 
-interface Io {
-  stdout: { write(chunk: string): void };
-  stderr: { write(chunk: string): void };
-  env: NodeJS.ProcessEnv;
-  cwd: string;
-  isTTY: boolean;
-  columns: number;
-}
+export { handleClaudeText };
 
 function readVersion(): string {
   const parsed: unknown = JSON.parse(readFileSync(packageJsonUrl(), 'utf8'));
@@ -29,12 +29,12 @@ function readVersion(): string {
   return '0.0.0';
 }
 
-function notReady(name: string, io: Io): number {
+function notReady(name: string, io: Stdio): number {
   io.stderr.write(`seatbelt ${name} is not available yet.\n`);
   return 1;
 }
 
-function dispatch(argv: string[], io: Io): number {
+function dispatch(argv: string[], io: Stdio): number | Promise<number> {
   const parsed = parseArgv(argv);
   if (!parsed.ok) {
     io.stderr.write(`${parsed.error}\n`);
@@ -53,7 +53,14 @@ function dispatch(argv: string[], io: Io): number {
     return 0;
   }
   const name = parsed.command.join(' ');
-  if (name === 'hook') return 0;
+  if (parsed.command[0] === 'hook') {
+    if ((parsed.positionals[0] ?? '') !== 'claude') return 0;
+    return readStdin(2000).then((text) => handleClaudeText(text, io));
+  }
+  if (parsed.command[0] === 'init') return runInit(parsed.flags, io);
+  if (parsed.command[0] === 'uninstall') return runUninstall(parsed.flags, io);
+  if (parsed.command[0] === 'status') return runStatus(io);
+  if (parsed.command[0] === 'log') return runLog(parsed.flags, io);
   if (name === 'rules list') {
     const loaded = loadRules({ projectRoot: findProjectRoot(io.cwd) });
     for (const warning of loaded.warnings) io.stderr.write(`${warning}\n`);
@@ -95,17 +102,18 @@ function dispatch(argv: string[], io: Io): number {
   return notReady(name, io);
 }
 
-export function main(argv: string[], io?: Partial<Io>): number {
+export function main(argv: string[], io?: Partial<Stdio>): number | Promise<number> {
   const stdout = io?.stdout ?? process.stdout;
   const stderr = io?.stderr ?? process.stderr;
   const env = io?.env ?? process.env;
-  const full: Io = {
+  const full: Stdio = {
     stdout,
     stderr,
     env,
     cwd: io?.cwd ?? process.cwd(),
     isTTY: io?.isTTY ?? Boolean(process.stdout.isTTY),
     columns: io?.columns ?? process.stdout.columns ?? 80,
+    readLine: io?.readLine ?? readConsoleLine,
   };
   try {
     return dispatch(argv, full);
@@ -118,5 +126,11 @@ export function main(argv: string[], io?: Partial<Io>): number {
 
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(path.resolve(entry)).href) {
-  process.exitCode = main(process.argv.slice(2));
+  Promise.resolve(main(process.argv.slice(2)))
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch(() => {
+      process.exitCode = 0;
+    });
 }

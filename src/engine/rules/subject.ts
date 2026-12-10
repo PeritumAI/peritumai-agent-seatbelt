@@ -18,7 +18,7 @@ export function detectShell(command: string, tool?: string): ShellKind {
 
 function kindOf(tool: string): SubjectKind {
   const name = tool.toLowerCase();
-  if (['bash', 'shell', 'powershell', 'pwsh', 'cmd', 'terminal', 'exec', 'command', 'delete'].includes(name)) return 'bash';
+  if (['bash', 'shell', 'powershell', 'pwsh', 'cmd', 'terminal', 'exec', 'command', 'delete', 'monitor'].includes(name)) return 'bash';
   if (['write', 'edit', 'multiedit', 'strreplace', 'notebookedit'].includes(name)) return 'write';
   if (name === 'read') return 'read';
   if (name === 'mcp' || name.startsWith('mcp__') || name.startsWith('mcp_')) return 'mcp';

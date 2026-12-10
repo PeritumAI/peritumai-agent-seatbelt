@@ -21,14 +21,18 @@ export interface AgentEvent {           // normalised, for ALL hook events (Blac
   kind: 'session_start'|'session_end'|'prompt'|'pre_tool'|'post_tool'|'stop'|'subagent_stop'|'notification'|'compact';
   tool?: string; input?: unknown; output?: unknown; prompt?: string; raw: unknown;
 }
-export interface Decision { decision: 'allow'|'ask'|'deny'|'none'; ruleIds: string[]; reasons: string[]; snapshotTargets: SnapshotTarget[]; }
-export function loadRules(opts: { projectRoot: string; userConfigDir?: string }): RuleSet;
+export interface Decision {
+  decision: 'allow'|'ask'|'deny'|'none'; ruleIds: string[]; reasons: string[];
+  snapshotTargets: SnapshotTarget[]; targets: string[];
+  onSnapshotFail?: 'ask'|'deny'|'none'; snapshotFailed?: boolean;
+}
+export function loadRules(opts: { projectRoot: string; userConfigDir?: string }): RuleSet; // RuleSet.loosened lists less-strict overrides
 export function decide(event: AgentEvent, rules: RuleSet, ctx: DecideContext): Decision;
 export function parseShell(command: string, opts?: { shell?: 'posix'|'powershell'|'cmd' }): ParsedCommand;
 export function maskDeep(value: unknown): { value: unknown; firedRuleIds: string[] };
 export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision) → { stdout, exitCode }
 ```
-`DecideContext` = project root, current git branch lookup, file-exists check (injected; tests fake them).
+`DecideContext` = project root, current git branch lookup (a string or a function; the function runs only when a git rule reads the branch), file-exists check (injected; tests fake them), optional `blackBox`, optional `snapshotFailed`. The branch lookup reads `.git/HEAD`. It does not start a git process.
 
 ## 3. Files
 ```

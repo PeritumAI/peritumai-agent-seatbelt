@@ -116,6 +116,12 @@ describe('rule families outside the main table', () => {
     expect(run('rm -rf *').ruleIds).toContain('SB-RM-INSIDE');
   });
 
+  it('treats a Monitor command as a shell command', () => {
+    const decision = run('rm -rf /', { tool: 'Monitor' });
+    expect(decision.decision).toBe('deny');
+    expect(decision.ruleIds).toContain('SB-RM-ROOT');
+  });
+
   it('treats a Cursor delete of a protected file as tamper', () => {
     const decision = run('', { tool: 'Delete', input: { path: '.seatbelt/config.json' } });
     expect(decision.decision).toBe('deny');

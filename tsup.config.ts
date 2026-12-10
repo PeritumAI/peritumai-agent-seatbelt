@@ -5,7 +5,7 @@ export default defineConfig({
   format: ['esm'],
   target: 'node20',
   platform: 'node',
-  dts: true,
+  dts: { entry: ['src/index.ts'] },
   clean: true,
   splitting: false,
   sourcemap: false,

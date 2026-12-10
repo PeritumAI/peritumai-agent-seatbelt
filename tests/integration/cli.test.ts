@@ -108,18 +108,14 @@ describe('seatbelt cli', () => {
     expect(result.stderr).toContain('--help');
   });
 
-  it('exits 0 with no stdout for the hook stub and does not install hooks', () => {
+  it('answers an empty Claude hook with silence and does not touch this repo', () => {
     const cwd = fresh();
     const hook = run(['hook', 'claude'], cwd);
     expect(hook.status).toBe(0);
     expect(hook.stdout).toBe('');
-    const init = run(['init', '--claude', '--yes'], cwd);
-    expect(init.status).not.toBe(0);
-    expect(existsSync(path.join(cwd, '.claude'))).toBe(false);
-    expect(existsSync(path.join(cwd, '.cursor'))).toBe(false);
-    expect(existsSync(path.join(cwd, '.seatbelt'))).toBe(false);
     expect(existsSync(path.join(root, '.claude'))).toBe(false);
     expect(existsSync(path.join(root, '.cursor', 'hooks.json'))).toBe(false);
+    expect(existsSync(path.join(root, '.seatbelt'))).toBe(false);
   });
 
   it('ships content JSON beside the bundle instead of inlining it', () => {

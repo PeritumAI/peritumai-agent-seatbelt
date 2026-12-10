@@ -20,7 +20,12 @@ Options:
   --version   Show the version`,
   init: `Usage: seatbelt init [--claude] [--cursor] [--user] [--yes] [--strict]
 
-Add a pre-action hook so Seatbelt can stop the most dangerous commands before the agent runs them. Nothing leaves this computer. --strict is recorded for Phase 3 (onFailure / failClosed).`,
+Add a pre-action hook so Seatbelt can stop the most dangerous commands before the agent runs them. Nothing leaves this computer.
+
+  --claude   Claude Code PreToolUse hook
+  --user     User settings (~/.claude/settings.json) instead of the project
+  --yes      Apply the hook changes without asking
+  --strict   Also set onFailure to block. A crash or a timeout then stops the tool call.`,
   hook: `Usage: seatbelt hook <agent>
 
 Called by the agent. Not interactive. Prints a decision only when one is needed.`,
