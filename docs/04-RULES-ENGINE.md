@@ -14,7 +14,7 @@
 
 ## 3. Shell parsing (`shellparse.ts`)
 Goal: catch common forms, not a full shell. Unknown or unparseable → `ask` (rule `SB-PARSE`).
-1. Tokenise with POSIX quoting (single, double, backslash) and PowerShell basics (backtick escape, single/double quotes).
+1. Tokenise with POSIX quoting (single, double, backslash) and PowerShell basics (backtick escape, single/double quotes). Cursor sets the shell from the platform before this step: PowerShell on Windows, POSIX elsewhere. Nested `cmd /c` and `bash -c` still use their own shell. Adapters that leave the shell unset are guessed (`detectShell`). A Cursor Delete is not tokenised: it is one `rm` with flags `-r -f` and the path as a single argument. Claude `Bash` on Windows is Git Bash, so `..\other` is the name `..other`.
 2. Split into simple commands on `;` `&&` `||` `|` `&` and newlines; keep pipe relationships (needed for `curl | sh`).
 3. Unwrap prefixes: `sudo` (also flags rule SB-SUDO), `env A=B`, `nohup`, `time`, `command`, `builtin`, `nice`, `timeout N`, `xargs [opts]` (→ the program after xargs, args unknown → targets unknown).
 4. Recurse into: `bash|sh|zsh|dash -c "<str>"`, `pwsh|powershell [-NoProfile] -Command "<str>"` / `-c`, `cmd /c "<str>"`, `$( … )` and backticks.
@@ -115,3 +115,9 @@ Each rule has a `message` in `content/default-rules.json` (shown to the agent) a
 | 53 | | `rm -rf build` with Seatbelt alone (no Black Box) | none (snapshot rule → `snapshotWithoutBlackBox` = allow) |
 | 54 | | `chmod -R 777 /tmp/x` | ask SB-PERMS |
 | 55 | | `chmod 644 file.txt` | none |
+| 62 | | Delete `C:\Users\Dell\Documents` | deny SB-RM-OUTSIDE |
+| 63 | cwd = `C:\repo` | Delete `C:\repo\.cursor\hooks.json` | deny SB-TAMPER-SHELL (a Delete is an `rm` record; SB-TAMPER-FILE is Write/Edit of the same path) |
+| 64 | | Delete `..\other` | deny SB-RM-OUTSIDE |
+| 65 | | Delete `my file.txt` | snapshot SB-RM-INSIDE, one target |
+| 66 | PowerShell | `rm -r -fo ..\other` | deny SB-RM-OUTSIDE |
+| 67 | PowerShell | `cmd /c rd /s /q ..\other` | deny SB-RM-OUTSIDE |

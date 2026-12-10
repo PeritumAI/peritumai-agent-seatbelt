@@ -18,6 +18,11 @@ export interface AgentEvent {
   input?: unknown;
   output?: unknown;
   prompt?: string;
+  /**
+   * Shell that will run a command, when the adapter knows it.
+   * Omit it and the engine guesses. Cursor sets this for shell events.
+   */
+  shell?: 'posix' | 'powershell' | 'cmd';
   raw: unknown;
 }
 

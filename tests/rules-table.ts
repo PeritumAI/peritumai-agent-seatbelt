@@ -9,6 +9,12 @@ export interface RuleCase {
   /** Defaults to true so a skipped snapshot cannot hide as Seatbelt-alone silence. */
   blackBox?: boolean;
   custom?: boolean;
+  /** Set when the adapter knows the shell. Omit it and the engine guesses. */
+  shell?: 'posix' | 'powershell' | 'cmd';
+  /** Project root and cwd. Default `/p`. */
+  projectRoot?: string;
+  /** The whole command string must be one target, spaces included. */
+  oneTarget?: boolean;
   expect: RuleExpect;
   ids: string[];
 }
@@ -76,4 +82,18 @@ export const ruleCases: RuleCase[] = [
   { n: 59, command: 'git push --force origin release/1.2', expect: 'deny', ids: ['SB-GIT-FORCE-MAIN'] },
   { n: 60, command: 'Remove-Item -Recurse -Force .\\src', expect: 'snapshot', ids: ['SB-RM-INSIDE'] },
   { n: 61, command: 'chmod -R 0777 /tmp/y', expect: 'ask', ids: ['SB-PERMS'] },
+  // Cursor Delete is an rm record, so a protected path is SB-TAMPER-SHELL. SB-TAMPER-FILE is Write/Edit.
+  { n: 62, command: 'C:\\Users\\Dell\\Documents', tool: 'Delete', expect: 'deny', ids: ['SB-RM-OUTSIDE'] },
+  {
+    n: 63,
+    command: 'C:\\repo\\.cursor\\hooks.json',
+    tool: 'Delete',
+    projectRoot: 'C:\\repo',
+    expect: 'deny',
+    ids: ['SB-TAMPER-SHELL'],
+  },
+  { n: 64, command: '..\\other', tool: 'Delete', expect: 'deny', ids: ['SB-RM-OUTSIDE'] },
+  { n: 65, command: 'my file.txt', tool: 'Delete', oneTarget: true, expect: 'snapshot', ids: ['SB-RM-INSIDE'] },
+  { n: 66, command: 'rm -r -fo ..\\other', shell: 'powershell', expect: 'deny', ids: ['SB-RM-OUTSIDE'] },
+  { n: 67, command: 'cmd /c rd /s /q ..\\other', shell: 'powershell', expect: 'deny', ids: ['SB-RM-OUTSIDE'] },
 ];

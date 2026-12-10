@@ -2,6 +2,11 @@ import type { AgentEvent, Decision } from '../types.js';
 import { kindFor } from './cursor-map.js';
 import { hookConfigPaths, planCursorInstall, planCursorUninstall } from './cursor-settings.js';
 
+/** Windows Agents Window shell commands run in PowerShell. Other platforms use a POSIX shell. */
+export function cursorShell(platform: NodeJS.Platform): 'posix' | 'powershell' {
+  return platform === 'win32' ? 'powershell' : 'posix';
+}
+
 /** Shown when Cursor would ignore an ask, so Seatbelt blocks instead. */
 export const CURSOR_CANT_ASK =
   "Seatbelt can't ask in Cursor for this action, so it was blocked. Run it yourself, or allow it in `.seatbelt/config.json`.";
@@ -27,10 +32,10 @@ function cwdOf(body: Record<string, unknown>): string {
   return text(roots[0]) ?? '';
 }
 
-function toolOf(body: Record<string, unknown>): { tool?: string; input?: unknown; prompt?: string } {
+function toolOf(body: Record<string, unknown>): { tool?: string; input?: unknown; prompt?: string; shell?: 'posix' | 'powershell' } {
   const name = text(body.hook_event_name) ?? '';
   if (name === 'beforeShellExecution' || name === 'afterShellExecution') {
-    return { tool: 'Shell', input: { command: text(body.command) ?? '' } };
+    return { tool: 'Shell', input: { command: text(body.command) ?? '' }, shell: cursorShell(process.platform) };
   }
   if (name === 'beforeMCPExecution' || name === 'afterMCPExecution') {
     const toolName = text(body.tool_name) ?? 'tool';
@@ -77,6 +82,7 @@ export function parse(stdin: string, _env: NodeJS.ProcessEnv): AgentEvent | null
     ...(named.tool ? { tool: named.tool } : {}),
     ...(named.input !== undefined ? { input: named.input } : {}),
     ...(named.prompt !== undefined ? { prompt: named.prompt } : {}),
+    ...(named.shell ? { shell: named.shell } : {}),
     raw: body,
   };
 }

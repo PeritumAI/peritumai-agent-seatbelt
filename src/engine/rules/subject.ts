@@ -85,6 +85,22 @@ function fromSimple(cmd: SimpleCommand, pipeline: Cmd[]): Cmd {
   return view;
 }
 
+/** Delete carries a path, not a shell string. Backslashes and spaces stay one argument. */
+function removeRecord(file: string): Cmd {
+  const args = ['-r', '-f', file];
+  const cmd: Cmd = {
+    program: 'rm',
+    args,
+    prefixes: [],
+    redirects: [],
+    raw: file,
+    text: ['rm', ...args].join(' '),
+    pipeline: [],
+  };
+  cmd.pipeline = [cmd];
+  return cmd;
+}
+
 function tailAfter(program: string, args: string[]): string[] {
   if (program === 'runas') {
     let index = 0;
@@ -157,7 +173,8 @@ function editKind(tool: string): Subject['editKind'] {
 export function buildSubject(event: AgentEvent, maxInputChars: number): Subject {
   const toolName = event.tool ?? '';
   const kind = kindOf(toolName);
-  const shell = detectShell(commandOf(event.input), toolName);
+  const commandText = commandOf(event.input);
+  const shell = event.shell ?? detectShell(commandText, toolName);
   if (kind !== 'bash') {
     const mcpTool = kind === 'mcp' ? field(event.input, ['tool', 'name', 'tool_name']) ?? toolName : undefined;
     return {
@@ -171,11 +188,13 @@ export function buildSubject(event: AgentEvent, maxInputChars: number): Subject 
       shell,
     };
   }
-  let command = commandOf(event.input);
   if (toolName.toLowerCase() === 'delete') {
     const file = fileOf(event.input);
-    command = file ? `rm -rf ${file}` : command;
+    if (file) {
+      return { kind, toolName, command: file, commands: [removeRecord(file)], shell };
+    }
   }
+  const command = commandText;
   const limited = command.length > 100_000 ? command.slice(0, 100_000) : command;
   const parsed = parseShell(limited, { shell });
   const unparseable =

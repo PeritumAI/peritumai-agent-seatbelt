@@ -41,6 +41,7 @@ function run(args: string[], cwd: string, input?: string) {
 function fixture(name: string, cwd: string): string {
   const encoded = (value: string): string => JSON.stringify(value).slice(1, -1);
   return readFileSync(path.join(fixtures, name), 'utf8')
+    .replaceAll('__CWD_WIN__', encoded(cwd.replaceAll('/', '\\')))
     .replaceAll('__SETTINGS__', encoded(path.join(cwd, '.claude', 'settings.json')))
     .replaceAll('__CWD__', encoded(cwd));
 }
@@ -78,6 +79,15 @@ describe('claude hook', () => {
     const ls = run(['hook', 'claude'], cwd, fixture('bash-ls.json', cwd));
     expect(ls.status).toBe(0);
     expect(ls.stdout).toBe('');
+    const bashWin = run(['hook', 'claude'], cwd, fixture('bash-rm.win.json', cwd));
+    expect(bashWin.status).toBe(0);
+    expect(bashWin.stdout).not.toContain('SB-RM-OUTSIDE');
+    const envWin = run(['hook', 'claude'], cwd, fixture('read-env.win.json', cwd));
+    expect(decisionOf(envWin.stdout)).toContain('ask');
+    expect(decisionOf(envWin.stdout)).toContain('SB-READ-SECRETS');
+    const settingsWin = run(['hook', 'claude'], cwd, fixture('write-settings.win.json', cwd));
+    expect(decisionOf(settingsWin.stdout)).toContain('deny');
+    expect(decisionOf(settingsWin.stdout)).toContain('SB-TAMPER-FILE');
     const start = run(['hook', 'claude'], cwd, fixture('session-start.json', cwd));
     expect(start.status).toBe(0);
     expect(start.stdout).toBe('');

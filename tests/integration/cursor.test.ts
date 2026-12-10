@@ -41,7 +41,9 @@ function run(args: string[], cwd: string, input?: string) {
 
 function fill(name: string, cwd: string): string {
   const encoded = (value: string): string => JSON.stringify(value).slice(1, -1);
+  const win = cwd.replaceAll('/', '\\');
   return readFileSync(path.join(fixtures, name), 'utf8')
+    .replaceAll('__CWD_WIN__', encoded(win))
     .replaceAll('__CWD__', encoded(cwd))
     .replaceAll('__ENV__', encoded(path.join(cwd, '.env')))
     .replaceAll('__HOOKS__', encoded(path.join(cwd, '.cursor', 'hooks.json')));
@@ -84,9 +86,63 @@ describe('cursor hook fixtures', () => {
     expect(deleted.stdout).toContain('SB-RM-OUTSIDE');
     const quiet = run(['hook', 'cursor'], cwd, fill('beforeShellExecution.json', cwd));
     expect(quiet.stdout).toBe('');
+    const envWin = run(['hook', 'cursor'], cwd, fill('read-env.win.json', cwd));
+    expect(permission(envWin.stdout)).toBe('deny');
+    expect(envWin.stdout).toContain("can't ask");
+    const writeWin = run(['hook', 'cursor'], cwd, fill('pretool-write.win.json', cwd));
+    expect(permission(writeWin.stdout)).toBe('deny');
+    expect(writeWin.stdout).toContain('SB-TAMPER-FILE');
+    const deleteWin = run(['hook', 'cursor'], cwd, fill('pretool-delete.win.json', cwd));
+    expect(permission(deleteWin.stdout)).toBe('deny');
+    expect(deleteWin.stdout).toContain('SB-RM-OUTSIDE');
+    if (process.platform === 'win32') {
+      const shellWin = run(['hook', 'cursor'], cwd, fill('shell-rm.win.json', cwd));
+      expect(permission(shellWin.stdout)).toBe('deny');
+      expect(shellWin.stdout).toContain('SB-RM-OUTSIDE');
+    }
     const log = readFileSync(path.join(cwd, '.seatbelt', 'blocked.jsonl'), 'utf8');
     expect(log).not.toContain('SUPERSECRETVALUE');
     expect(log).not.toContain('person@example.com');
+  });
+});
+
+describe('cursor Windows backslash paths', () => {
+  it('denies the six reviewer payloads', () => {
+    const cwd = project();
+    const win = cwd.replaceAll('/', '\\');
+    const send = (body: Record<string, unknown>) =>
+      run(['hook', 'cursor'], cwd, JSON.stringify({ conversation_id: 'c', cwd: win, user_email: 'person@example.com', ...body }));
+
+    const documents = send({ hook_event_name: 'preToolUse', tool_name: 'Delete', tool_input: { path: 'C:\\Users\\Dell\\Documents' } });
+    expect(documents.status).toBe(0);
+    expect(permission(documents.stdout)).toBe('deny');
+    expect(documents.stdout).toContain('SB-RM-OUTSIDE');
+
+    const parent = send({ hook_event_name: 'preToolUse', tool_name: 'Delete', tool_input: { path: '..\\other' } });
+    expect(permission(parent.stdout)).toBe('deny');
+    expect(parent.stdout).toContain('SB-RM-OUTSIDE');
+
+    const spaced = send({ hook_event_name: 'preToolUse', tool_name: 'Delete', tool_input: { path: 'my file.txt' } });
+    expect(spaced.status).toBe(0);
+    expect(spaced.stdout).toBe('');
+
+    if (process.platform !== 'win32') return;
+
+    const hooks = send({
+      hook_event_name: 'preToolUse',
+      tool_name: 'Delete',
+      tool_input: { path: `${win}\\.cursor\\hooks.json` },
+    });
+    expect(permission(hooks.stdout)).toBe('deny');
+    expect(hooks.stdout).toContain('SB-TAMPER-SHELL');
+
+    const ps = send({ hook_event_name: 'beforeShellExecution', command: 'rm -r -fo ..\\other' });
+    expect(permission(ps.stdout)).toBe('deny');
+    expect(ps.stdout).toContain('SB-RM-OUTSIDE');
+
+    const cmd = send({ hook_event_name: 'beforeShellExecution', command: 'cmd /c rd /s /q ..\\other' });
+    expect(permission(cmd.stdout)).toBe('deny');
+    expect(cmd.stdout).toContain('SB-RM-OUTSIDE');
   });
 });
 

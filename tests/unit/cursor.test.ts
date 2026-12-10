@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CURSOR_EVENTS } from '../../src/agents/cursor-map.js';
-import { CURSOR_CANT_ASK, parse, presentCursor, respond } from '../../src/agents/cursor.js';
+import { CURSOR_CANT_ASK, cursorShell, parse, presentCursor, respond } from '../../src/agents/cursor.js';
 import { cursorHookCommand, planCursorInstall, planCursorUninstall } from '../../src/agents/cursor-settings.js';
 import { handleCursorText } from '../../src/commands/hook.js';
 import { readBlocked } from '../../src/io/blockedlog.js';
@@ -65,6 +65,12 @@ describe('cursor adapter', () => {
       expect(JSON.stringify(parsed?.input ?? {})).not.toContain('person@example.com');
     }
     expect(parse(JSON.stringify({ hook_event_name: 'beforeShellExecution', command: 'rm -rf ../x', cwd: '/repo' }), {})?.tool).toBe('Shell');
+    expect(cursorShell('win32')).toBe('powershell');
+    expect(cursorShell('linux')).toBe('posix');
+    expect(cursorShell('darwin')).toBe('posix');
+    const shellEvent = parse(JSON.stringify({ hook_event_name: 'beforeShellExecution', command: 'rm -r -fo ..\\other', cwd: '/repo' }), {});
+    expect(shellEvent?.shell).toBe(cursorShell(process.platform));
+    expect(parse(JSON.stringify({ hook_event_name: 'preToolUse', tool_name: 'Delete', tool_input: { path: 'my file.txt' } }), {})?.shell).toBeUndefined();
     expect(parse(JSON.stringify({ hook_event_name: 'beforeMCPExecution', tool_name: 'drop_database', mcp_server_name: 'db' }), {})?.tool).toBe(
       'mcp__db__drop_database',
     );

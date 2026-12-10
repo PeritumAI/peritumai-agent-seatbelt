@@ -41,13 +41,15 @@ function rulesFor(row: RuleCase): RuleSet {
 function eventFor(row: RuleCase): AgentEvent {
   const tool = row.tool ?? 'Bash';
   const name = tool.toLowerCase();
-  const file = name === 'write' || name === 'edit' || name === 'read' || name === 'multiedit';
+  const file = name === 'write' || name === 'edit' || name === 'read' || name === 'multiedit' || name === 'delete';
+  const cwd = row.projectRoot ?? '/p';
   return {
     agent: 'claude-code',
     sessionId: 'rules',
-    cwd: '/p',
+    cwd,
     kind: 'pre_tool',
     tool,
+    ...(row.shell ? { shell: row.shell } : {}),
     input: file ? { file_path: row.command } : name.startsWith('mcp') ? { tool } : { command: row.command },
     raw: { command: row.command },
   };
@@ -56,7 +58,7 @@ function eventFor(row: RuleCase): AgentEvent {
 describe('rules table', () => {
   it.each(ruleCases)('row $n', (row) => {
     const decision = decide(eventFor(row), rulesFor(row), {
-      projectRoot: '/p',
+      projectRoot: row.projectRoot ?? '/p',
       branch: row.branch,
       fileExists: () => row.exists === true,
       blackBox: row.blackBox ?? true,
@@ -65,6 +67,10 @@ describe('rules table', () => {
     for (const id of row.ids) expect(decision.ruleIds).toContain(id);
     if (row.ids.length === 0) expect(decision.ruleIds).toEqual([]);
     else expect(decision.ruleIds[0]).toBe(row.ids[0]);
+    if (row.oneTarget) {
+      expect(decision.targets).toHaveLength(1);
+      expect(decision.targets[0]).toContain(row.command);
+    }
     if (row.expect === 'deny' || row.expect === 'ask') {
       expect(decision.reasons[0]).toContain(row.ids[0] ?? '');
     }

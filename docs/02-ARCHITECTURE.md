@@ -20,6 +20,7 @@ export interface AgentEvent {           // normalised, for ALL hook events (Blac
   agent: Agent; sessionId: string; cwd: string;
   kind: 'session_start'|'session_end'|'prompt'|'pre_tool'|'post_tool'|'stop'|'subagent_stop'|'notification'|'compact';
   tool?: string; input?: unknown; output?: unknown; prompt?: string; raw: unknown;
+  shell?: 'posix'|'powershell'|'cmd'; // set when the adapter knows the shell; otherwise the engine guesses
 }
 export interface Decision {
   decision: 'allow'|'ask'|'deny'|'none'; ruleIds: string[]; reasons: string[];
@@ -32,7 +33,7 @@ export function parseShell(command: string, opts?: { shell?: 'posix'|'powershell
 export function maskDeep(value: unknown): { value: unknown; firedRuleIds: string[] };
 export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision, event?) → { stdout, exitCode }
 ```
-`DecideContext` = project root, current git branch lookup (a string or a function; the function runs only when a git rule reads the branch), file-exists check (injected; tests fake them), optional `blackBox`, optional `snapshotFailed`. The branch lookup reads `.git/HEAD`. It does not start a git process.
+`DecideContext` = project root, current git branch lookup (a string or a function; the function runs only when a git rule reads the branch), file-exists check (injected; tests fake them), optional `blackBox`, optional `snapshotFailed`. The branch lookup reads `.git/HEAD`. It does not start a git process. Cursor sets `shell` to `powershell` on Windows and `posix` elsewhere for shell events. Claude leaves `shell` unset: its `Bash` tool is Git Bash.
 
 ## 3. Files
 ```
