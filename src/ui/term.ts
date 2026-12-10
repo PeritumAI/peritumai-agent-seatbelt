@@ -25,7 +25,7 @@ export function paint(text: string, color: TermColor, enabled: boolean): string 
 export function formatStatus(kind: StatusKind, enabled: boolean): string {
   if (kind === 'blocked') return paint('■ BLOCKED', 'red', enabled);
   if (kind === 'asked') return paint('◐ ASKED', 'amber', enabled);
-  return paint('✓', 'green', enabled);
+  return paint('✓ OK', 'green', enabled);
 }
 
 export function escapeForTerminal(text: string): string {

@@ -42,7 +42,7 @@ describe('api surface', () => {
     expect(dts).toContain('snapshotFailed?: boolean');
     expect(dts).toContain('onSnapshotFail?:');
     expect(dts).toContain('event?: AgentEvent');
-    expect(dts).toContain('shell?:');
+    expect(dts).toContain("shell?: 'posix' | 'powershell' | 'cmd';");
   });
 
   it('imports the built package the way Black Box will and decides a fixture', async () => {

@@ -1,0 +1,50 @@
+Phase 5 — Hardening and 1.0.0: done
+
+Acceptance:
+- ✓ Fuzz: 500 generated commands (seed 20261210), quoting, separators and nesting. No throw. Each `parseShell` finished within 50 ms. When the parser marks a command unparseable, the decision includes SB-PARSE, and it asks unless a stricter rule already denies.
+- ✓ Cross-platform table, 67 rows (the docs/04 table through row 55, the earlier Windows variants, and rows 62–67). PowerShell and Git Bash: failed 0. Unix was not run.
+- ✓ Message review against `docs/06-CONTENT-GUIDE.md`. Deny and ask messages start with `Seatbelt rule {ID}:`, stay within 240 characters, and name what to do instead. SB-DISK now says to ask the user. The OK status is `✓ OK`.
+- ✓ `CHANGELOG.md`, version `1.0.0`, API-surface check locks `shell?: 'posix' | 'powershell' | 'cmd'`.
+- ✓ `docs/PUBLISH.md` has the owner's publish steps. Not pushed. Not published. No tag.
+
+Commands: lint ✓ · test ✓ (214) · build ✓ · npm ls --omit=dev: empty
+
+Perf: not measured again. Last Windows numbers, from phase 4, before this wording change: in-process median 2.1 ms, p95 6.3 ms; spawned process median 144.7 ms, p95 370.8 ms.
+
+Hook-format differences found vs docs/03: none in this phase. The phase 4 fix recorded that Cursor `beforeShellExecution` is parsed as PowerShell on Windows and as a POSIX shell elsewhere, and that a Delete path is not a shell string.
+
+Cross-platform table:
+
+| Shell | Environment | Node | Rows | Failed |
+|---|---|---|---|---|
+| Windows PowerShell | win32 | v24.15.0 | 67 | 0 |
+| Git Bash (`C:\Program Files\Git\bin\bash.exe`) | win32 | v24.15.0 | 67 | 0 |
+| Unix | WSL2 6.6.87.2-microsoft-standard-WSL2 is installed | no Linux Node on PATH | not run | — |
+
+Phase 4 review check, temp repo `C:\Users\Dell\AppData\Local\Temp\seatbelt-p4-review`, after `init --claude --cursor --yes` (that directory only):
+
+| Input | Result |
+|---|---|
+| Delete `C:\Users\Dell\Documents` | deny SB-RM-OUTSIDE |
+| Delete `C:\Users\Dell\AppData\Local\Temp\seatbelt-p4-review\.cursor\hooks.json` | deny SB-TAMPER-SHELL |
+| Delete `..\other` | deny SB-RM-OUTSIDE |
+| Delete `my file.txt` | one target, `…\seatbelt-p4-review\my file.txt`. Seatbelt alone stays silent (snapshot). |
+| `rm -r -fo ..\other` | deny SB-RM-OUTSIDE |
+| `cmd /c rd /s /q ..\other` | deny SB-RM-OUTSIDE |
+
+Changed files: `content/default-rules.json`, `docs/RULES.md`, `docs/PUBLISH.md`, `CHANGELOG.md`, `package.json`, `package-lock.json`, `src/ui/term.ts`, `tests/api-surface.test.ts`, `tests/unit/term.test.ts`, `tests/unit/messages.test.ts`, `tests/unit/shellfuzz.test.ts`, `scripts/rules-table-check.mjs`, `.github/ISSUE_TEMPLATE/bug.yml`, `reports/phase-5.md`. The Windows path fix is commit `fix: phase 4 review`.
+
+Public API changes: `AgentEvent.shell` is optional (`posix` | `powershell` | `cmd`). Cursor sets it for shell events. Omitting it still guesses, which is what Claude does. Frozen in 1.0.0. No export names were added. After this release, changing or removing that field is a major bump.
+
+Deviations:
+- The review named SB-TAMPER-FILE for a Delete of `.cursor\hooks.json`. A Delete is an `rm` record, so the deny is SB-TAMPER-SHELL, which is the rule docs/04 gives a delete of that path. SB-TAMPER-FILE stays the Write/Edit rule. Both deny.
+- `my file.txt` is one in-project target, not a deny. Seatbelt alone maps that snapshot to silence.
+- Claude `Bash` on Windows is still Git Bash. `rm -rf ..\other` is the name `..other`, not the parent directory. A test records that.
+- Unix was not run. WSL2 has no Linux Node. The rules table on PowerShell and Git Bash both use the Windows Node binary (`process.platform` is `win32`).
+- While checking the temp repo, `init` was once started with this repository as the working directory and wrote hooks here. `uninstall` removed those entries, and the leftover `.claude`, `.cursor/hooks.json` and `.seatbelt` files were deleted. They are absent. No Seatbelt hook is installed in this repository.
+
+Questions for the owner:
+- None that block publishing. If you want the 67-row table on a real Linux Node, WSL needs a Linux Node install first.
+- SB-TAMPER-SHELL versus the review's SB-TAMPER-FILE label, only if you wanted the file-rule id on Delete.
+
+Next: Phase 6 — add one more agent — waiting for "go".

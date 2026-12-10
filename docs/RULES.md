@@ -20,7 +20,7 @@ Rules version 1.0.0. Seatbelt alone treats a snapshot-only result as `allow` (no
 | SB-DB-DROP | deny | Drop a database | Seatbelt rule SB-DB-DROP: dropping or flushing a whole database is blocked. Ask the user to do it themselves. |
 | SB-DB-DESTRUCTIVE | ask | Destructive database command | Seatbelt rule SB-DB-DESTRUCTIVE: this deletes database tables or data. The user needs to confirm. |
 | SB-CLOUD-DELETE | ask | Delete cloud resources | Seatbelt rule SB-CLOUD-DELETE: this deletes cloud resources or storage. The user needs to confirm. |
-| SB-DISK | deny | Format or overwrite a disk | Seatbelt rule SB-DISK: formatting or overwriting a disk is blocked. |
+| SB-DISK | deny | Format or overwrite a disk | Seatbelt rule SB-DISK: formatting or overwriting a disk is blocked. Ask the user to do it themselves. |
 | SB-PIPE-SHELL | ask | Run a downloaded script | Seatbelt rule SB-PIPE-SHELL: piping a download straight into a shell runs unreviewed code. The user needs to confirm. |
 | SB-SECRET-EXFIL | ask | Secret file sent over the network | Seatbelt rule SB-SECRET-EXFIL: this command reads a secrets file and uses a network tool. The user needs to confirm. |
 | SB-PUBLISH | ask | Publish a package or release | Seatbelt rule SB-PUBLISH: publishing is public and hard to undo. The user needs to confirm. |

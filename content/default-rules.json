@@ -222,7 +222,7 @@
       "severity": "critical",
       "enabled": true,
       "title": "Format or overwrite a disk",
-      "message": "Seatbelt rule SB-DISK: formatting or overwriting a disk is blocked.",
+      "message": "Seatbelt rule SB-DISK: formatting or overwriting a disk is blocked. Ask the user to do it themselves.",
       "failClosed": true
     },
     {

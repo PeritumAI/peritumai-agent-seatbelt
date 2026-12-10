@@ -1,6 +1,6 @@
 {
   "name": "@peritumai/seatbelt",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A seatbelt for AI coding agents: blocks the commands you'd never want an agent to run.",
   "type": "module",
   "license": "Apache-2.0",

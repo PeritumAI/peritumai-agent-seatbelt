@@ -37,7 +37,7 @@ describe('terminal text', () => {
   it('pairs an icon with a word for blocked, asked and ok', () => {
     expect(formatStatus('blocked', false)).toBe('■ BLOCKED');
     expect(formatStatus('asked', false)).toBe('◐ ASKED');
-    expect(formatStatus('ok', false)).toBe('✓');
+    expect(formatStatus('ok', false)).toBe('✓ OK');
     expect(formatStatus('blocked', true)).toContain('■ BLOCKED');
     expect(formatStatus('blocked', true)).toContain('\u001b[');
     expect(formatStatus('asked', true)).toContain('◐ ASKED');
