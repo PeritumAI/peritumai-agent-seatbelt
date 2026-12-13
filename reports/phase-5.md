@@ -62,3 +62,9 @@ The bin entry always runs. `main` lives in `src/main.ts`. `src/cli.ts` only impo
 `rulesTestEvent` is the `rules test` event. `Bash`, `PowerShell`, and `Monitor` (any case) use `{ command }`. `mcp` is unchanged. Every other tool uses `{ file_path }`. `formatRulesTest(..., { blackBox: true })` leaves out the line "Seatbelt alone allows this. Snapshot runs when Black Box is installed." The CLI text is unchanged. Version stays 1.0.0. No rule, decision, masking, or parser behaviour changed.
 
 Tests: 233. Commit: `d5cd41253adf83c2ac0de10f15a6e09d4e2717a8`.
+
+## Review 2026-12-13 (masking)
+
+`maskDeep` anchors a password assignment at the start of the name and scans it in one pass. The env-assignment extra had the same retry, so it uses that scan too. The entropy rule skips path and URL pieces shorter than 32 characters, and still masks a long key inside a URL. `rules test` leaves out the message line when the decision is allow and a snapshot would run. Version stays 1.0.0. No rule, decision, or parser behaviour changed.
+
+Tests: 248. On this machine the existing Cursor PowerShell integration test exceeds its 5s limit: `powershell.exe -NoProfile` alone takes about 4.6s, before Seatbelt runs. Commit: `ec286df0f72eae7c95af8d8faa8a6ff1bbd5300e`.
