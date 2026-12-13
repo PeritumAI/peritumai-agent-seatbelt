@@ -33,7 +33,8 @@ function report(label, samples) {
   console.log(`${label} p95: ${p95.toFixed(1)} ms`);
 }
 
-const hookModule = await import(pathToFileURL(cli).href);
+// Importing dist/cli.js runs the bin. The hook function is on dist/main.js.
+const hookModule = await import(pathToFileURL(path.join(root, 'dist', 'main.js')).href);
 const body = [];
 for (let i = 0; i < calls; i += 1) {
   const payload = JSON.stringify(fixtures[i % fixtures.length]);

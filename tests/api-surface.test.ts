@@ -22,6 +22,7 @@ const runtime = [
   'parseShell',
   'rulesJson',
   'rulesTable',
+  'rulesTestEvent',
 ];
 const types = [
   'Agent',

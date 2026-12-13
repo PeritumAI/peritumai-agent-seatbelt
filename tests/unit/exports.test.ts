@@ -26,6 +26,7 @@ import {
   loadRules,
   rulesJson,
   rulesTable,
+  rulesTestEvent,
 } from '../../src/index.js';
 import type { Decision } from '../../src/types.js';
 
@@ -177,19 +178,11 @@ describe('exports are the functions the CLI uses', () => {
       expect(result.status, result.stderr).toBe(0);
       const projectRoot = findProjectRoot(cwd);
       const rules = loadRules({ projectRoot, userConfigDir: configDir(cwd) });
-      const expected = decide(
-        {
-          agent: 'claude-code',
-          sessionId: 'rules-test',
-          cwd,
-          kind: 'pre_tool',
-          tool: 'Bash',
-          input: { command },
-          raw: { command, tool: 'Bash' },
-        },
-        rules,
-        { projectRoot, branch: () => currentBranch(cwd), blackBox: true },
-      );
+      const expected = decide(rulesTestEvent({ command, tool: 'Bash', cwd }), rules, {
+        projectRoot,
+        branch: () => currentBranch(cwd),
+        blackBox: true,
+      });
       const body = JSON.parse(result.stdout) as { ruleIds: string[] };
       expect(body.ruleIds, label).toEqual(expected.ruleIds);
       return body.ruleIds;

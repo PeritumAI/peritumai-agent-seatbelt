@@ -4,7 +4,7 @@ import type { AgentAdapter } from './types.js';
 
 export { isBlackBoxHook, isSeatbeltHook, claudeHookEntry } from './agents/claude-settings.js';
 export { cursorHookCommand } from './agents/cursor-settings.js';
-export { formatRulesTest } from './commands/rulestest.js';
+export { formatRulesTest, rulesTestEvent } from './commands/rulestest.js';
 export { listedRules, rulesJson, rulesTable } from './commands/rules.js';
 export type { ListedRule } from './commands/rules.js';
 export { loadRules } from './engine/config.js';

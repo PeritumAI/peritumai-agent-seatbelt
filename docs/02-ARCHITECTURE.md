@@ -42,14 +42,15 @@ export interface ListedRule { id: string; tool: string; action: string; severity
 export function listedRules(rules: BuiltinRule[], custom: CustomRule[], loosened?: LoosenedRule[]): ListedRule[];
 export function rulesTable(rules: ListedRule[], columns: number, color: boolean): string;
 export function rulesJson(rules: ListedRule[]): string;
-export function formatRulesTest(decision: Decision, rules: RuleSet, projectRoot: string, color: boolean): string;
+export function rulesTestEvent(input: { command: string; tool: string; cwd: string }): AgentEvent; // Bash, PowerShell, Monitor → { command }
+export function formatRulesTest(decision: Decision, rules: RuleSet, projectRoot: string, color: boolean, opts?: { blackBox?: boolean }): string;
 export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision, event?) → { stdout, exitCode }
 ```
 `DecideContext` = project root, current git branch lookup (a string or a function; the function runs only when a git rule reads the branch), file-exists check (injected; tests fake them), optional `blackBox`, optional `snapshotFailed`. The branch lookup reads `.git/HEAD`. It does not start a git process. Cursor sets `shell` to `powershell` on Windows and `posix` elsewhere for shell events. Claude leaves `shell` unset: its `Bash` tool is Git Bash.
 
 `agents.claude.respond(decision, event?)` writes `hookEventName` `PreSkillShellCommand` when `event.raw.hook_event_name` is `PreSkillShellCommand`. Otherwise, including when `event` is omitted, it writes `PreToolUse`. Seatbelt installs only synchronous `PreToolUse`.
 
-These names are semver-stable from 1.0.0, because the package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, and `ListedRule`. `claudeHookEntry` is the one exec-form object `init` writes. `findProjectRoot` and `currentBranch` read `.git` and do not start git. `listedRules`, `rulesTable`, `rulesJson`, and `formatRulesTest` are the text of `rules list` and `rules test`.
+These names are semver-stable from 1.0.0, because the package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, `rulesTestEvent`, and `ListedRule`. `claudeHookEntry` is the one exec-form object `init` writes. `findProjectRoot` and `currentBranch` read `.git` and do not start git. `listedRules`, `rulesTable`, `rulesJson`, and `formatRulesTest` are the text of `rules list` and `rules test`. `rulesTestEvent` builds that dry-run event: `Bash`, `PowerShell`, and `Monitor` (any case) use `{ command }`, `mcp` stays `{ tool: command }`, and every other tool uses `{ file_path }`. `formatRulesTest(..., { blackBox: true })` leaves out the line "Seatbelt alone allows this. Snapshot runs when Black Box is installed."
 
 ## 3. Files
 ```

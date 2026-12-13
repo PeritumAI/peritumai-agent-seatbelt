@@ -13,11 +13,13 @@ First stable release. The public library API is frozen. Black Box can import thi
 
 - Claude Code and Cursor pre-action hooks. `seatbelt init`, `uninstall`, `status`, `log`, and `rules`.
 - Library exports: `decide`, `loadRules`, `parseShell`, `maskDeep`, and `agents`.
-- Exports Black Box needs, still in 1.0.0 because this package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, and `ListedRule`. `agents.claude.respond` sets `hookEventName` to `PreSkillShellCommand` when `raw.hook_event_name` is that event, and to `PreToolUse` otherwise.
+- Exports Black Box needs, still in 1.0.0 because this package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, `rulesTestEvent`, and `ListedRule`. `formatRulesTest` omits the Seatbelt-alone snapshot note when called with `{ blackBox: true }`. `agents.claude.respond` sets `hookEventName` to `PreSkillShellCommand` when `raw.hook_event_name` is that event, and to `PreToolUse` otherwise.
 - Optional `AgentEvent.shell` (`posix`, `powershell`, or `cmd`). Cursor sets it. Other callers can omit it.
 
 ### Fixed
 
+- The CLI runs when Node starts it through a symlink or a Windows directory junction. npm starts the bin that way on macOS and Linux.
+- `rules test` treats `Bash`, `PowerShell`, and `Monitor` as shell commands, compared case-insensitively. Other tools still use a file path, and `mcp` is unchanged.
 - Cursor on Windows no longer loses backslash paths. A Delete is one `rm` argument, not a POSIX shell string. `beforeShellExecution` is parsed as PowerShell on Windows and as a POSIX shell elsewhere.
 
 ### Changed

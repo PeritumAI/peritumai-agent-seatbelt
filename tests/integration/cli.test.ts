@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,34 @@ function run(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) {
   });
 }
 
+/** Windows uses a directory junction. Other platforms use a file symlink, as npm does. */
+function runLinked(args: string[], cwd: string) {
+  if (process.platform === 'win32') {
+    const link = path.join(cwd, 'dist-link');
+    symlinkSync(path.join(root, 'dist'), link, 'junction');
+    try {
+      return spawnSync(process.execPath, [path.join(link, 'cli.js'), ...args], {
+        cwd,
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+    } finally {
+      rmdirSync(link);
+    }
+  }
+  const link = path.join(cwd, 'seatbelt');
+  symlinkSync(cli, link);
+  try {
+    return spawnSync(process.execPath, [link, ...args], {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+  } finally {
+    rmSync(link, { force: true });
+  }
+}
+
 const LIMITS =
   "Seatbelt checks the commands and file actions an agent reports through its hooks. It catches common dangerous patterns, not every possible one, and it can't stop actions the agent takes outside its hooks. For a record of everything the agent did and a 7-day trash, use PeritumAI Agent Black Box.";
 
@@ -43,6 +71,13 @@ describe('seatbelt cli', () => {
     const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string };
     expect(version.status).toBe(0);
     expect(version.stdout.trim()).toBe(pkg.version);
+  });
+
+  it('prints 1.0.0 when the built cli is started through a link', () => {
+    const result = runLinked(['--version'], fresh());
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('1.0.0');
+    expect(result.stderr).toBe('');
   });
 
   it('lists built-in rules as a table and as JSON', () => {
@@ -65,6 +100,32 @@ describe('seatbelt cli', () => {
     expect(result.stdout).toContain('SB-RM-OUTSIDE');
     expect(result.stdout).toContain('Seatbelt rule SB-RM-OUTSIDE');
     expect(result.stdout).not.toContain('\u001b');
+  });
+
+  it('dry-runs PowerShell and Monitor commands as shell commands', () => {
+    const cwd = fresh();
+    const removed = run(['rules', 'test', 'Remove-Item -Recurse -Force ..\\other', '--tool', 'PowerShell'], cwd, { NO_COLOR: '1' });
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(removed.stdout).toContain('BLOCKED');
+    expect(removed.stdout).toContain('SB-RM-OUTSIDE');
+    const listed = run(['rules', 'test', 'Get-ChildItem', '--tool', 'PowerShell'], cwd, { NO_COLOR: '1' });
+    expect(listed.status, listed.stderr).toBe(0);
+    expect(listed.stdout).toContain('no matching rule');
+    const lower = run(['rules', 'test', 'Remove-Item -Recurse -Force ..\\other', '--tool', 'powershell'], cwd, { NO_COLOR: '1' });
+    expect(lower.stdout).toContain('SB-RM-OUTSIDE');
+    const watched = run(['rules', 'test', 'rm -rf ../x', '--tool', 'Monitor'], cwd, { NO_COLOR: '1' });
+    expect(watched.status, watched.stderr).toBe(0);
+    expect(watched.stdout).toContain('BLOCKED');
+    expect(watched.stdout).toContain('SB-RM-OUTSIDE');
+  });
+
+  it('keeps the Seatbelt-alone snapshot note on a write dry-run', () => {
+    const cwd = fresh();
+    writeFileSync(path.join(cwd, 'note.txt'), 'x');
+    const result = run(['rules', 'test', 'note.txt', '--tool', 'Write'], cwd, { NO_COLOR: '1' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('SB-WRITE-SNAPSHOT');
+    expect(result.stdout).toContain('Seatbelt alone allows this. Snapshot runs when Black Box is installed.');
   });
 
   it('marks a project rule that was loosened to allow', () => {

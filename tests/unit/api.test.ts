@@ -19,6 +19,7 @@ describe('public exports', () => {
       'parseShell',
       'rulesJson',
       'rulesTable',
+      'rulesTestEvent',
     ]);
   });
 });
