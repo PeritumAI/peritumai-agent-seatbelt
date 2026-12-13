@@ -48,3 +48,9 @@ Questions for the owner:
 - SB-TAMPER-SHELL versus the review's SB-TAMPER-FILE label, only if you wanted the file-rule id on Delete.
 
 Next: Phase 6 — add one more agent — waiting for "go".
+
+## Black Box exports
+
+New exports, semver-stable in 1.0.0: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, `ListedRule`. `agents.claude.respond` writes `hookEventName` `PreSkillShellCommand` when `raw.hook_event_name` is that name, and `PreToolUse` otherwise.
+
+Tests: 226. Commit: `6b8301bc0a439b861dad4e9bdbee96271d04f2c2`.
