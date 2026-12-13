@@ -52,6 +52,8 @@ export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(
 
 These names are semver-stable from 1.0.0, because the package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, `rulesTestEvent`, and `ListedRule`. `claudeHookEntry` is the one exec-form object `init` writes. `findProjectRoot` and `currentBranch` read `.git` and do not start git. `listedRules`, `rulesTable`, `rulesJson`, and `formatRulesTest` are the text of `rules list` and `rules test`. `rulesTestEvent` builds that dry-run event: `Bash`, `PowerShell`, and `Monitor` (any case) use `{ command }`, `mcp` stays `{ tool: command }`, and every other tool uses `{ file_path }`. `formatRulesTest(..., { blackBox: true })` leaves out the line "Seatbelt alone allows this. Snapshot runs when Black Box is installed."
 
+The entropy rule skips path and URL pieces shorter than 32 characters.
+
 ## 3. Files
 ```
 .seatbelt/

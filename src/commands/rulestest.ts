@@ -33,8 +33,9 @@ export function rulesTestEvent(input: { command: string; tool: string; cwd: stri
 }
 
 /**
- * Dry-run text. Icon plus word, then the rule, the target and the agent message.
- * `{ blackBox: true }` leaves out the note that Seatbelt alone allows a snapshot.
+ * Dry-run text. Icon plus word, then the rule and the target.
+ * Allow with snapshot targets leaves out the message line. A dry run saves nothing.
+ * `{ blackBox: true }` also leaves out the note that Seatbelt alone allows a snapshot.
  */
 export function formatRulesTest(
   decision: Decision,
@@ -62,7 +63,8 @@ export function formatRulesTest(
     const note = isInside(projectRoot, target) ? '' : `  (outside ${projectRoot})`;
     lines.push(`  target   ${escapeForTerminal(target)}${note}`);
   }
-  if (decision.reasons[0]) lines.push(`  message  ${decision.reasons[0]}`);
+  const snapshotAllow = decision.decision === 'allow' && decision.snapshotTargets.length > 0;
+  if (decision.reasons[0] && !snapshotAllow) lines.push(`  message  ${decision.reasons[0]}`);
   if (decision.snapshotTargets.length > 0 && decision.decision === 'allow' && opts?.blackBox !== true) {
     lines.push('  note     Seatbelt alone allows this. Snapshot runs when Black Box is installed.');
   }

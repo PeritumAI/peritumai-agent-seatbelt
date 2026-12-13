@@ -57,19 +57,21 @@ describe('rulesTestEvent', () => {
 });
 
 describe('formatRulesTest blackBox', () => {
-  it('drops only the Seatbelt-alone snapshot note', () => {
+  it('drops the snapshot message, and the Seatbelt-alone note only inside Black Box', () => {
     const decision = snapshotDecision();
     const plain = formatRulesTest(decision, rules, root, false);
     const omitted = formatRulesTest(decision, rules, root, false, { blackBox: true });
     const kept = formatRulesTest(decision, rules, root, false, { blackBox: false });
     expect(plain).toContain('· SNAPSHOT');
     expect(plain).toContain('SB-WRITE-SNAPSHOT');
-    expect(plain).toContain('Black Box saved the previous version.');
+    expect(plain).not.toContain('message');
+    expect(plain).not.toContain('Black Box saved the previous version.');
     expect(plain).toContain('Seatbelt alone allows this. Snapshot runs when Black Box is installed.');
     expect(kept).toBe(plain);
     expect(formatRulesTest(decision, rules, root, false, {})).toBe(plain);
     expect(omitted).toBe(plain.replace('  note     Seatbelt alone allows this. Snapshot runs when Black Box is installed.\n', ''));
     expect(omitted).not.toContain('Seatbelt alone allows this');
+    expect(omitted).not.toContain('message');
     const deny: Decision = {
       decision: 'deny',
       ruleIds: ['SB-RM-OUTSIDE'],
@@ -77,7 +79,27 @@ describe('formatRulesTest blackBox', () => {
       snapshotTargets: [],
       targets: [path.join(root, '..', 'other')],
     };
-    expect(formatRulesTest(deny, rules, root, false, { blackBox: true })).toBe(formatRulesTest(deny, rules, root, false));
+    const denied = formatRulesTest(deny, rules, root, false);
+    expect(formatRulesTest(deny, rules, root, false, { blackBox: true })).toBe(denied);
+    expect(denied).toContain('  message  blocked');
+    const ask: Decision = {
+      decision: 'ask',
+      ruleIds: ['SB-DEPLOY-PROD'],
+      reasons: ['Seatbelt rule SB-DEPLOY-PROD: this looks like a production deploy. The user needs to confirm.'],
+      snapshotTargets: [{ path: path.join(root, 'src'), kind: 'path', ruleId: 'SB-DEPLOY-PROD' }],
+      targets: [],
+    };
+    const asked = formatRulesTest(ask, rules, root, false);
+    expect(asked).toContain('  message  Seatbelt rule SB-DEPLOY-PROD');
+    expect(formatRulesTest(ask, rules, root, false, { blackBox: true })).toContain('  message  Seatbelt rule SB-DEPLOY-PROD');
+    const allow: Decision = {
+      decision: 'allow',
+      ruleIds: ['SB-WRITE-SNAPSHOT'],
+      reasons: ['kept'],
+      snapshotTargets: [],
+      targets: [],
+    };
+    expect(formatRulesTest(allow, rules, root, false)).toContain('  message  kept');
   });
 });
 

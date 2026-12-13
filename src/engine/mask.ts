@@ -1,4 +1,5 @@
 import { readContentText } from '../bundled.js';
+import { assignmentValueSpans, entropyMatchSpans } from './mask-scan.js';
 
 interface SecretRule {
   id: string;
@@ -82,10 +83,19 @@ function spanOf(match: RegExpExecArray, id: string, placeholder: string): Span |
   return { start: match.index, end: match.index + match[0].length, id, placeholder };
 }
 
+function stamp(rule: SecretRule, spans: { start: number; end: number }[]): Span[] {
+  return spans.map((span) => ({ start: span.start, end: span.end, id: rule.id, placeholder: rule.placeholder }));
+}
+
 function regexSpans(text: string, rule: SecretRule): Span[] {
   if (!rule.pattern) return [];
   const expression = compilePattern(rule.pattern);
   if (!expression) return [];
+  // Running the pattern itself retries from inside a long keyword. The scan matches the same values.
+  if (rule.id === 'secret.password_assignment' || rule.id === 'secret.env_assignment') {
+    const mode = rule.id === 'secret.env_assignment' ? 'env' : 'name';
+    return stamp(rule, assignmentValueSpans(text, mode));
+  }
   const spans: Span[] = [];
   for (const match of text.matchAll(expression)) {
     const span = spanOf(match, rule.id, rule.placeholder);
@@ -120,26 +130,8 @@ function pemSpans(text: string, rule: SecretRule): Span[] {
   return spans;
 }
 
-function shannon(text: string): number {
-  const freq = new Map<string, number>();
-  for (const char of text) freq.set(char, (freq.get(char) ?? 0) + 1);
-  let entropy = 0;
-  for (const count of freq.values()) {
-    const p = count / text.length;
-    entropy -= p * Math.log2(p);
-  }
-  return entropy;
-}
-
 function entropySpans(text: string, rule: SecretRule): Span[] {
-  const min = rule.minLength ?? 32;
-  const bits = rule.entropyBits ?? 4;
-  const spans: Span[] = [];
-  for (const match of text.matchAll(/[A-Za-z0-9+/=_-]{32,}/g)) {
-    if (match.index === undefined || match[0].length < min || shannon(match[0]) < bits) continue;
-    spans.push({ start: match.index, end: match.index + match[0].length, id: rule.id, placeholder: rule.placeholder });
-  }
-  return spans;
+  return stamp(rule, entropyMatchSpans(text, rule.minLength ?? 32, rule.entropyBits ?? 4));
 }
 
 function spansFor(text: string, rule: SecretRule): Span[] {
@@ -189,6 +181,24 @@ function walk(value: unknown, ids: string[]): unknown {
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) out[key] = walk(item, ids);
   return out;
+}
+
+export function secretRuleIds(): string[] {
+  ensure();
+  return [...rules, ...EXTRAS].map((rule) => rule.id);
+}
+
+export function secretRulePattern(id: string): string | undefined {
+  ensure();
+  return [...rules, ...EXTRAS].find((rule) => rule.id === id)?.pattern;
+}
+
+/** One rule, the same path `maskDeep` uses. Timing tests call this on its own. */
+export function applySecretRule(text: string, id: string): string {
+  ensure();
+  const rule = [...rules, ...EXTRAS].find((item) => item.id === id);
+  if (!rule) return text;
+  return applySpans(text, spansFor(text, rule)).text;
 }
 
 /** Replace secret-shaped text with `⟦SECRET:<placeholder>⟧`. Does not mutate `value`. */

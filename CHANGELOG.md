@@ -21,6 +21,9 @@ First stable release. The public library API is frozen. Black Box can import thi
 - The CLI runs when Node starts it through a symlink or a Windows directory junction. npm starts the bin that way on macOS and Linux.
 - `rules test` treats `Bash`, `PowerShell`, and `Monitor` as shell commands, compared case-insensitively. Other tools still use a file path, and `mcp` is unchanged.
 - Cursor on Windows no longer loses backslash paths. A Delete is one `rm` argument, not a POSIX shell string. `beforeShellExecution` is parsed as PowerShell on Windows and as a POSIX shell elsewhere.
+- Password assignment masking is anchored at the start of a name, so a long line of text no longer stalls `maskDeep`.
+- The entropy rule skips path and URL pieces shorter than 32 characters, so forward-slash paths stay in the log.
+- `rules test` leaves out the message line when the result is allow and a snapshot would run.
 
 ### Changed
 

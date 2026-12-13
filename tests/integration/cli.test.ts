@@ -126,6 +126,19 @@ describe('seatbelt cli', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('SB-WRITE-SNAPSHOT');
     expect(result.stdout).toContain('Seatbelt alone allows this. Snapshot runs when Black Box is installed.');
+    expect(result.stdout).not.toContain('  message');
+    expect(result.stdout).not.toContain('7-day trash');
+  });
+
+  it('leaves the snapshot message off a dry-run delete', () => {
+    const cwd = fresh();
+    const result = run(['rules', 'test', 'rm -rf src'], cwd, { NO_COLOR: '1' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('SB-RM-INSIDE');
+    expect(result.stdout).toContain('SNAPSHOT');
+    expect(result.stdout).not.toContain('  message');
+    expect(result.stdout).not.toContain('7-day trash');
+    expect(result.stdout).toContain('Seatbelt alone allows this. Snapshot runs when Black Box is installed.');
   });
 
   it('marks a project rule that was loosened to allow', () => {
