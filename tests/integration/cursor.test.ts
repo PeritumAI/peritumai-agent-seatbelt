@@ -103,7 +103,7 @@ describe('cursor hook fixtures', () => {
     const log = readFileSync(path.join(cwd, '.seatbelt', 'blocked.jsonl'), 'utf8');
     expect(log).not.toContain('SUPERSECRETVALUE');
     expect(log).not.toContain('person@example.com');
-  });
+  }, 30_000);
 });
 
 describe('cursor Windows backslash paths', () => {

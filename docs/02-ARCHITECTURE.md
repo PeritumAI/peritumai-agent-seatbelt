@@ -31,9 +31,25 @@ export function loadRules(opts: { projectRoot: string; userConfigDir?: string })
 export function decide(event: AgentEvent, rules: RuleSet, ctx: DecideContext): Decision;
 export function parseShell(command: string, opts?: { shell?: 'posix'|'powershell'|'cmd' }): ParsedCommand;
 export function maskDeep(value: unknown): { value: unknown; firedRuleIds: string[] };
+export function isSeatbeltHook(hook: unknown, cliPath: string): boolean;
+export function isBlackBoxHook(hook: unknown): boolean;
+export function claudeHookEntry(nodePath: string, cliPath: string, opts?: { strict?: boolean }): Record<string, unknown>; // exec form; onFailure "block" only when strict
+export function cursorHookCommand(nodePath: string, cliPath: string, platform?: string): string;
+export interface GitLookup { exists(file: string): boolean; isDirectory(file: string): boolean; readFile(file: string): string; }
+export function findProjectRoot(cwd: string, deps?: { fs?: GitLookup }): string; // .git walk, no git process
+export function currentBranch(cwd: string, deps?: { fs?: GitLookup }): string | undefined;
+export interface ListedRule { id: string; tool: string; action: string; severity: string; title: string; enabled: boolean; mark?: string; }
+export function listedRules(rules: BuiltinRule[], custom: CustomRule[], loosened?: LoosenedRule[]): ListedRule[];
+export function rulesTable(rules: ListedRule[], columns: number, color: boolean): string;
+export function rulesJson(rules: ListedRule[]): string;
+export function formatRulesTest(decision: Decision, rules: RuleSet, projectRoot: string, color: boolean): string;
 export const agents: { claude: AgentAdapter; cursor: AgentAdapter };   // parse(stdin) → AgentEvent; respond(decision, event?) → { stdout, exitCode }
 ```
 `DecideContext` = project root, current git branch lookup (a string or a function; the function runs only when a git rule reads the branch), file-exists check (injected; tests fake them), optional `blackBox`, optional `snapshotFailed`. The branch lookup reads `.git/HEAD`. It does not start a git process. Cursor sets `shell` to `powershell` on Windows and `posix` elsewhere for shell events. Claude leaves `shell` unset: its `Bash` tool is Git Bash.
+
+`agents.claude.respond(decision, event?)` writes `hookEventName` `PreSkillShellCommand` when `event.raw.hook_event_name` is `PreSkillShellCommand`. Otherwise, including when `event` is omitted, it writes `PreToolUse`. Seatbelt installs only synchronous `PreToolUse`.
+
+These names are semver-stable from 1.0.0, because the package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, and `ListedRule`. `claudeHookEntry` is the one exec-form object `init` writes. `findProjectRoot` and `currentBranch` read `.git` and do not start git. `listedRules`, `rulesTable`, `rulesJson`, and `formatRulesTest` are the text of `rules list` and `rules test`.
 
 ## 3. Files
 ```

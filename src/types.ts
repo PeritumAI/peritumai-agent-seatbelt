@@ -66,6 +66,9 @@ export interface DecideContext {
 export interface AgentAdapter {
   id: string;
   parse(stdin: string, env: NodeJS.ProcessEnv): AgentEvent | null;
-  /** `event` selects the Cursor response shape. Claude ignores it. Omit it and Cursor uses the shell shape. */
+  /**
+   * Claude writes `PreSkillShellCommand` when that is the event's original name, and `PreToolUse` otherwise.
+   * Cursor uses the event to choose its response shape. Omit it and Cursor uses the shell shape.
+   */
   respond(decision: Decision, event?: AgentEvent): { stdout: string; exitCode: number };
 }

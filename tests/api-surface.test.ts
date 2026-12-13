@@ -6,7 +6,23 @@ import * as source from '../src/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const runtime = ['agents', 'decide', 'loadRules', 'maskDeep', 'parseShell'];
+const runtime = [
+  'agents',
+  'claudeHookEntry',
+  'currentBranch',
+  'cursorHookCommand',
+  'decide',
+  'findProjectRoot',
+  'formatRulesTest',
+  'isBlackBoxHook',
+  'isSeatbeltHook',
+  'listedRules',
+  'loadRules',
+  'maskDeep',
+  'parseShell',
+  'rulesJson',
+  'rulesTable',
+];
 const types = [
   'Agent',
   'AgentAdapter',
@@ -15,6 +31,8 @@ const types = [
   'CustomRule',
   'DecideContext',
   'Decision',
+  'GitLookup',
+  'ListedRule',
   'LoosenedRule',
   'ParsedCommand',
   'Redirect',
@@ -47,6 +65,7 @@ describe('api surface', () => {
 
   it('imports the built package the way Black Box will and decides a fixture', async () => {
     const dist = (await import(pathToFileURL(path.join(root, 'dist', 'index.js')).href)) as typeof source;
+    expect(Object.keys(dist).sort()).toEqual(runtime);
     const rules = dist.loadRules({ projectRoot: root, userConfigDir: root });
     const decision = dist.decide(
       {

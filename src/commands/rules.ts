@@ -23,6 +23,7 @@ export function loosenMark(id: string, loosened: LoosenedRule[]): string | undef
   return `${chosen.from} → ${chosen.to} (${layerOf(chosen.file)})`;
 }
 
+/** Built-in rules, then custom rules, in the order `rules list` prints. */
 export function listedRules(rules: BuiltinRule[], custom: CustomRule[], loosened: LoosenedRule[] = []): ListedRule[] {
   return [
     ...rules.map((rule) => ({
@@ -45,10 +46,12 @@ export function listedRules(rules: BuiltinRule[], custom: CustomRule[], loosened
   ];
 }
 
+/** Pretty-printed JSON and a trailing newline, the same text as `rules list --json`. */
 export function rulesJson(rules: ListedRule[]): string {
   return `${JSON.stringify(rules, null, 2)}\n`;
 }
 
+/** Width-aware table and a trailing newline, the same text as `rules list`. */
 export function rulesTable(rules: ListedRule[], columns: number, color: boolean): string {
   const header = ['ID', 'TOOL', 'ACTION', 'SEVERITY', 'TITLE'];
   const body = rules.map((rule) => {

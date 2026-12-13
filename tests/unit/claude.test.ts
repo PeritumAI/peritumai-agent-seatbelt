@@ -9,7 +9,7 @@ import { handleClaudeText } from '../../src/commands/hook.js';
 import { sinceMs } from '../../src/commands/log.js';
 import { appendBlocked, readBlocked, TRIM_EVERY } from '../../src/io/blockedlog.js';
 import { logDecision } from '../../src/io/blockedlog.js';
-import type { Decision } from '../../src/types.js';
+import type { AgentEvent, Decision } from '../../src/types.js';
 
 const temps: string[] = [];
 
@@ -21,6 +21,16 @@ function temp(): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'seatbelt-unit-'));
   temps.push(dir);
   return dir;
+}
+
+function claudeEvent(name: string): AgentEvent {
+  return {
+    agent: 'claude-code',
+    sessionId: 's',
+    cwd: '/p',
+    kind: 'pre_tool',
+    raw: { hook_event_name: name },
+  };
 }
 
 function decision(kind: Decision['decision'], ids: string[] = ['SB-RM-OUTSIDE']): Decision {
@@ -62,6 +72,24 @@ describe('claude adapter', () => {
     expect(respond(decision('none')).stdout).toBe('');
     expect(respond(decision('deny')).exitCode).toBe(0);
     expect(respond(decision('deny')).stdout).not.toContain('"allow"');
+  });
+
+  it('writes PreSkillShellCommand for deny and ask', () => {
+    for (const kind of ['deny', 'ask'] as const) {
+      const body = JSON.parse(respond(decision(kind), claudeEvent('PreSkillShellCommand')).stdout) as {
+        hookSpecificOutput: { hookEventName: string; permissionDecision: string };
+      };
+      expect(body.hookSpecificOutput.hookEventName).toBe('PreSkillShellCommand');
+      expect(body.hookSpecificOutput.permissionDecision).toBe(kind);
+    }
+  });
+
+  it('writes PreToolUse when no event is passed', () => {
+    const nameOf = (stdout: string): string =>
+      (JSON.parse(stdout) as { hookSpecificOutput: { hookEventName: string } }).hookSpecificOutput.hookEventName;
+    expect(nameOf(respond(decision('deny')).stdout)).toBe('PreToolUse');
+    expect(nameOf(respond(decision('ask')).stdout)).toBe('PreToolUse');
+    expect(nameOf(respond(decision('deny'), claudeEvent('PostToolUse')).stdout)).toBe('PreToolUse');
   });
 });
 

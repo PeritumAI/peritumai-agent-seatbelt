@@ -35,16 +35,18 @@ export function parse(stdin: string, _env: NodeJS.ProcessEnv): AgentEvent | null
 }
 
 /**
- * PreToolUse decision JSON, or silence.
+ * Decision JSON, or silence.
+ * `hookEventName` is `PreSkillShellCommand` when that is the event's original name, and `PreToolUse` otherwise.
  * Seatbelt never returns `allow` or `defer`: silence keeps the user's normal permissions.
  */
-export function respond(decision: Decision): { stdout: string; exitCode: number } {
+export function respond(decision: Decision, event?: AgentEvent): { stdout: string; exitCode: number } {
   if (decision.decision !== 'deny' && decision.decision !== 'ask') return { stdout: '', exitCode: 0 };
   const reason =
     decision.reasons.find((item) => item.trim().length > 0) ?? 'Seatbelt: blocked. Ask the user to run it themselves.';
+  const rawName = record(event?.raw)?.hook_event_name;
   const body = {
     hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
+      hookEventName: rawName === 'PreSkillShellCommand' ? 'PreSkillShellCommand' : 'PreToolUse',
       permissionDecision: decision.decision,
       permissionDecisionReason: reason,
     },

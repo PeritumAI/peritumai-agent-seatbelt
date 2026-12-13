@@ -39,6 +39,7 @@ function hookText(hook: unknown): string {
   return bits.join('\n');
 }
 
+/** True when the hook text contains this CLI path, `@peritumai/seatbelt`, or `peritumai-agent-seatbelt/dist/cli.js`. */
 export function isSeatbeltHook(hook: unknown, cliPath: string): boolean {
   const text = hookText(hook).replace(/\\/g, '/');
   if (!text) return false;
@@ -49,6 +50,7 @@ export function isSeatbeltHook(hook: unknown, cliPath: string): boolean {
   return lower.includes('/peritumai-agent-seatbelt/dist/cli.js');
 }
 
+/** True when the hook text contains `@peritumai/blackbox` or `peritumai-agent-blackbox`. */
 export function isBlackBoxHook(hook: unknown): boolean {
   const lower = hookText(hook).replace(/\\/g, '/').toLowerCase();
   return lower.includes('@peritumai/blackbox') || lower.includes('/peritumai-agent-blackbox/');
@@ -113,14 +115,15 @@ export function windowsPowerShellHookCommand(nodePath: string, cliPath: string):
   return `& ${windowsHookCommand(nodePath, cliPath)}`;
 }
 
-function desiredHook(opts: ClaudePaths): Record<string, unknown> {
+/** Exec-form Claude Code hook. `onFailure` is `"block"` only when `strict` is set. `init` writes this object. */
+export function claudeHookEntry(nodePath: string, cliPath: string, opts?: { strict?: boolean }): Record<string, unknown> {
   const hook: Record<string, unknown> = {
     type: 'command',
-    command: opts.nodePath,
-    args: [opts.cliPath, 'hook', 'claude'],
+    command: nodePath,
+    args: [cliPath, 'hook', 'claude'],
     timeout: 10,
   };
-  if (opts.strict) hook.onFailure = 'block';
+  if (opts?.strict) hook.onFailure = 'block';
   return hook;
 }
 
@@ -156,7 +159,7 @@ export function planClaudeInstall(opts: ClaudePaths): HookPlan {
   }
   const next = structuredClone(parsed.value);
   stripSeatbelt(next, opts.cliPath);
-  addPreTool(next, desiredHook(opts));
+  addPreTool(next, claudeHookEntry(opts.nodePath, opts.cliPath, opts.strict ? { strict: true } : undefined));
   return finish(file, parsed.raw, parsed.missing, parsed.value, next);
 }
 

@@ -13,6 +13,7 @@ First stable release. The public library API is frozen. Black Box can import thi
 
 - Claude Code and Cursor pre-action hooks. `seatbelt init`, `uninstall`, `status`, `log`, and `rules`.
 - Library exports: `decide`, `loadRules`, `parseShell`, `maskDeep`, and `agents`.
+- Exports Black Box needs, still in 1.0.0 because this package has not been published: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, and `ListedRule`. `agents.claude.respond` sets `hookEventName` to `PreSkillShellCommand` when `raw.hook_event_name` is that event, and to `PreToolUse` otherwise.
 - Optional `AgentEvent.shell` (`posix`, `powershell`, or `cmd`). Cursor sets it. Other callers can omit it.
 
 ### Fixed
