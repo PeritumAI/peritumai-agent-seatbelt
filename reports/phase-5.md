@@ -54,3 +54,11 @@ Next: Phase 6 — add one more agent — waiting for "go".
 New exports, semver-stable in 1.0.0: `isSeatbeltHook`, `isBlackBoxHook`, `claudeHookEntry`, `cursorHookCommand`, `findProjectRoot`, `currentBranch`, `GitLookup`, `listedRules`, `rulesTable`, `rulesJson`, `formatRulesTest`, `ListedRule`. `agents.claude.respond` writes `hookEventName` `PreSkillShellCommand` when `raw.hook_event_name` is that name, and `PreToolUse` otherwise.
 
 Tests: 226. Commit: `6b8301bc0a439b861dad4e9bdbee96271d04f2c2`.
+
+## Review 2026-12-13
+
+The bin entry always runs. `main` lives in `src/main.ts`. `src/cli.ts` only imports and runs it, with no path guard. Built `dist/cli.js` imports `dist/main.js`, so a file symlink (how npm starts the bin on macOS and Linux) or a Windows directory junction prints `1.0.0`. Tests import `main` from that module. The bench imports `dist/main.js`, because importing `dist/cli.js` starts the bin. `npm pack` now includes `dist/main.js`.
+
+`rulesTestEvent` is the `rules test` event. `Bash`, `PowerShell`, and `Monitor` (any case) use `{ command }`. `mcp` is unchanged. Every other tool uses `{ file_path }`. `formatRulesTest(..., { blackBox: true })` leaves out the line "Seatbelt alone allows this. Snapshot runs when Black Box is installed." The CLI text is unchanged. Version stays 1.0.0. No rule, decision, masking, or parser behaviour changed.
+
+Tests: 233. Commit: `d5cd41253adf83c2ac0de10f15a6e09d4e2717a8`.
