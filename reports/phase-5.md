@@ -80,3 +80,9 @@ Tests: 259. Commit: `464b603fe93439a09405e1069ede532f9513fca3`.
 When a snapshot cannot be saved, `decide` uses that rule's `failMessage`, or "Black Box could not save {target} to the 7-day trash first." Ask adds "Nothing was copied. The user needs to confirm." Deny adds "Nothing was copied, so this is blocked." The saved-copy messages, the `onSnapshotFail: none` path, and the levels are unchanged. Custom rules may set `failMessage` with the same placeholders as `message`. Version stays 1.0.0.
 
 Tests: 278. Commit: `f73b81a4e6a05065a0680f1a4ab57f73a0440872`.
+
+## Review 2026-12-14c
+
+The Cursor PowerShell integration test allows 30s. The status test that starts cmd.exe allows 20s; other init tests that start it already did. Version stays 1.0.0. No rule, decision, masking, or parser behaviour changed.
+
+Tests: 278. Commit: `0baa89d4e7a434764e644853e690f8c280864975`.
