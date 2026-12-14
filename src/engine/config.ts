@@ -168,6 +168,14 @@ function parseCustom(raw: unknown, file: string, warnings: string[]): CustomRule
     warnings.push(`Seatbelt: ${file}: ignored custom rule ${id}: message is over 240 characters`);
     return undefined;
   }
+  if (raw.failMessage !== undefined && typeof raw.failMessage !== 'string') {
+    warnings.push(`Seatbelt: ${file}: ignored custom rule ${id}: failMessage must be a string`);
+    return undefined;
+  }
+  if (typeof raw.failMessage === 'string' && raw.failMessage.length > 240) {
+    warnings.push(`Seatbelt: ${file}: ignored custom rule ${id}: failMessage is over 240 characters`);
+    return undefined;
+  }
   const flags = raw.flags === undefined ? undefined : raw.flags;
   if (flags !== undefined && (typeof flags !== 'string' || !FLAG.test(flags))) {
     warnings.push(`Seatbelt: ${file}: ignored custom rule ${id}: bad flags`);
@@ -186,6 +194,7 @@ function parseCustom(raw: unknown, file: string, warnings: string[]): CustomRule
     ...(flags ? { flags } : {}),
     action: raw.action,
     message: raw.message,
+    ...(typeof raw.failMessage === 'string' && raw.failMessage.length > 0 ? { failMessage: raw.failMessage } : {}),
     enabled: raw.enabled === undefined ? true : raw.enabled === true,
   };
 }

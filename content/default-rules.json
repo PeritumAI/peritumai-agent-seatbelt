@@ -36,6 +36,7 @@
       "enabled": true,
       "title": "Delete inside the project (saved to trash first)",
       "message": "Black Box saved {target} to the 7-day trash before deleting.",
+      "failMessage": "Black Box could not save {target} to the 7-day trash before deleting.",
       "params": {
         "snapshotSkipDirs": [
           "node_modules",
@@ -70,6 +71,7 @@
       "enabled": true,
       "title": "Overwrite of an existing file (saved to trash first)",
       "message": "Black Box saved {target} to the 7-day trash before it was overwritten.",
+      "failMessage": "Black Box could not save {target} to the 7-day trash before it is overwritten.",
       "onSnapshotFail": "ask"
     },
     {
@@ -107,6 +109,7 @@
       "enabled": true,
       "title": "Destructive git command (uncommitted work saved as a patch first)",
       "message": "Black Box saved uncommitted changes as a patch in the 7-day trash before running this git command.",
+      "failMessage": "Black Box could not save the uncommitted changes to the 7-day trash before this git command.",
       "onSnapshotFail": "ask"
     },
     {
@@ -398,6 +401,7 @@
       "enabled": true,
       "title": "Overwrite or edit a file (saved to trash first)",
       "message": "Black Box saved the previous version of {target} to the 7-day trash.",
+      "failMessage": "Black Box could not save the previous version of {target} to the 7-day trash.",
       "onSnapshotFail": "none"
     },
     {

@@ -25,6 +25,7 @@ First stable release. The public library API is frozen. Black Box can import thi
 - Password assignment masking is anchored at the start of a name, so a long line of text no longer stalls `maskDeep`.
 - The entropy rule skips path and URL pieces shorter than 32 characters, so forward-slash paths stay in the log.
 - `rules test` leaves out the message line when the result is allow and a snapshot would run.
+- When a snapshot fails, the reason says Black Box could not save the target and that nothing was copied.
 
 ### Changed
 

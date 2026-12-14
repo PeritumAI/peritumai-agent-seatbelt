@@ -15,8 +15,13 @@ const lines = [
   '| ID | Action | What it matches | Message |',
   '|---|---|---|---|',
 ];
+const defaultFail = 'Black Box could not save {target} to the 7-day trash first.';
 for (const rule of source.rules) {
   lines.push(`| ${rule.id} | ${rule.action} | ${cell(rule.title)} | ${cell(rule.message)} |`);
+  if (rule.action === 'snapshot' || rule.action === 'snapshot+ask') {
+    const fail = typeof rule.failMessage === 'string' && rule.failMessage.length > 0 ? rule.failMessage : defaultFail;
+    lines.push(`| | | | ${cell(fail)} |`);
+  }
 }
 lines.push('');
 const text = `${lines.join('\n')}`;

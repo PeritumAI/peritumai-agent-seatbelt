@@ -62,6 +62,7 @@ describe('api surface', () => {
     expect(dts).toContain('loosened: LoosenedRule[]');
     expect(dts).toContain('targets: string[]');
     expect(dts).toContain('snapshotFailed?: boolean');
+    expect(dts).toContain('failMessage?: string;');
     expect(dts).toContain('onSnapshotFail?:');
     expect(dts).toContain('event?: AgentEvent');
     expect(dts).toContain("shell?: 'posix' | 'powershell' | 'cmd';");

@@ -8,6 +8,8 @@ export interface BuiltinRule {
   enabled: boolean;
   title: string;
   message: string;
+  /** Shown instead of `message` when a failed snapshot raised this rule to ask or deny. */
+  failMessage?: string;
   failClosed?: boolean;
   params?: Record<string, unknown>;
   onSnapshotFail?: 'ask' | 'deny' | 'none';
@@ -23,6 +25,8 @@ export interface CustomRule {
   flags?: string;
   action: RuleAction;
   message: string;
+  /** Same placeholders as `message`. Used only when a failed snapshot raised this rule to ask or deny. */
+  failMessage?: string;
   enabled?: boolean;
 }
 

@@ -3,8 +3,8 @@
 `decide(event, rules, ctx) → { decision: 'allow'|'ask'|'deny'|'none', ruleIds, reasons, snapshotTargets }` in `src/engine/decide.ts` — exported from the package so PeritumAI Agent Black Box uses the same engine. `snapshotTargets` are only acted on by Black Box; Seatbelt alone maps a snapshot-only result to `defaults.snapshotWithoutBlackBox`. Pure except for `ctx` (project root, current git branch lookup, file-exists check) which is injected so tests can fake it. When `ctx.snapshotFailed` is set, a snapshot rule follows its `onSnapshotFail` (`ask` default, `deny` for tamper, `none` neither asks nor denies and sets `decision.snapshotFailed`).
 
 ## 1. Rule sources
-- **Built-in rules** = code matchers in `rules.ts`, configured by `content/default-rules.json` (id, action, severity, message, params such as branch names, deploy tools, secret file globs). Users can change `action` (with limits, see `02-ARCHITECTURE.md` §2) or `enabled`.
-- **Custom rules** (project/user config): `{ id: "X-…", tool: "bash"|"write"|"read"|"mcp", regex: "…", flags?: "i", action, message }` matched against the normalised command / path / tool name.
+- **Built-in rules** = code matchers in `rules.ts`, configured by `content/default-rules.json` (id, action, severity, message, optional failMessage, params such as branch names, deploy tools, secret file globs). Users can change `action` (with limits, see `02-ARCHITECTURE.md` §2) or `enabled`.
+- **Custom rules** (project/user config): `{ id: "X-…", tool: "bash"|"write"|"read"|"mcp", regex: "…", flags?: "i", action, message, failMessage?: "…" }` matched against the normalised command / path / tool name. `failMessage` is optional and uses the same placeholders as `message`.
 
 ## 2. Precedence
 - Strictest wins across all matched rules and all sub-commands: `deny` > `ask` > `snapshot` (→ allow after snapshot) > `none`.
@@ -55,7 +55,7 @@ Goal: catch common forms, not a full shell. Unknown or unparseable → `ask` (ru
 | SB-MCP-DESTRUCTIVE | mcp | MCP tool name matches `delete|drop|destroy|remove|purge|truncate|wipe|reset|revoke` | ask |
 
 ## 5. Messages
-Each rule has a `message` in `content/default-rules.json` (shown to the agent) and a `title` (shown in log/report). Template variables: `{target}`, `{branch}`, `{tool}`.
+Each rule has a `message` in `content/default-rules.json` (shown to the agent) and a `title` (shown in log/report). Template variables: `{target}`, `{branch}`, `{tool}`. Optional `failMessage` uses those same placeholders and replaces `message` only when a failed snapshot raised the rule to ask or deny.
 
 ## 6. Required test table (data-driven; add a row per bug)
 | # | cwd = /p (project) | Command / tool input | Expected |

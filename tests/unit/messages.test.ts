@@ -6,7 +6,7 @@ import { LIMITS } from '../../src/help.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const rules = JSON.parse(readFileSync(path.join(root, 'content', 'default-rules.json'), 'utf8')) as {
-  rules: { id: string; action: string; message: string }[];
+  rules: { id: string; action: string; message: string; failMessage?: string }[];
 };
 
 const forbidden = ['makes agents safe', 'prevents all damage', 'unbreakable', 'guaranteed', 'certified', 'AI firewall', 'zero-trust'];
@@ -17,6 +17,10 @@ describe('user-facing rule messages', () => {
     for (const rule of rules.rules) {
       expect(rule.message.length, rule.id).toBeLessThanOrEqual(240);
       for (const phrase of forbidden) expect(rule.message.toLowerCase(), rule.id).not.toContain(phrase);
+      if (rule.failMessage) {
+        expect(rule.failMessage.length, rule.id).toBeLessThanOrEqual(240);
+        for (const phrase of forbidden) expect(rule.failMessage.toLowerCase(), rule.id).not.toContain(phrase);
+      }
       if (rule.action !== 'deny' && rule.action !== 'ask') continue;
       expect(rule.message.startsWith(`Seatbelt rule ${rule.id}:`), rule.id).toBe(true);
       expect(rule.message, rule.id).toMatch(alternative);

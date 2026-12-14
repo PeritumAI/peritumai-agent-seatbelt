@@ -12,13 +12,17 @@ interface Found {
   action: RuleAction;
   onSnapshotFail?: 'ask' | 'deny' | 'none';
   message: string;
+  failMessage?: string;
   hit: Hit;
   order: number;
   level: 'deny' | 'ask' | 'snapshot' | 'none';
   failedNone: boolean;
+  /** True when `snapshotFailed` produced this ask or deny. */
+  fromSnapshotFail: boolean;
 }
 
 const LEVEL = { deny: 3, ask: 2, snapshot: 1, none: 0 } as const;
+const DEFAULT_FAIL = 'Black Box could not save {target} to the 7-day trash first.';
 
 function empty(): Decision {
   return { decision: 'none', ruleIds: [], reasons: [], snapshotTargets: [], targets: [] };
@@ -33,6 +37,12 @@ function fill(template: string, hit: Hit, tool: string): string {
   return truncate(text, 240);
 }
 
+function reasonOf(item: Found, tool: string): string {
+  if (!item.fromSnapshotFail || (item.level !== 'ask' && item.level !== 'deny')) return fill(item.message, item.hit, tool);
+  const note = item.level === 'deny' ? ' Nothing was copied, so this is blocked.' : ' Nothing was copied. The user needs to confirm.';
+  return truncate(fill(item.failMessage || DEFAULT_FAIL, item.hit, tool), 240 - note.length) + note;
+}
+
 function applies(rule: { tool: string; alsoBash?: boolean }, kind: SubjectKind): boolean {
   if (rule.tool === 'bash') return kind === 'bash';
   if (rule.tool === 'write') return kind === 'write' || (rule.alsoBash === true && kind === 'bash');
@@ -41,17 +51,17 @@ function applies(rule: { tool: string; alsoBash?: boolean }, kind: SubjectKind):
   return false;
 }
 
-function levelOf(action: RuleAction, policy: 'ask' | 'deny' | 'none', snapshotFailed: boolean): Pick<Found, 'level' | 'failedNone'> {
-  if (action === 'allow') return { level: 'none', failedNone: false };
+function levelOf(action: RuleAction, policy: 'ask' | 'deny' | 'none', snapshotFailed: boolean): Pick<Found, 'level' | 'failedNone' | 'fromSnapshotFail'> {
+  if (action === 'allow') return { level: 'none', failedNone: false, fromSnapshotFail: false };
   if ((action === 'snapshot' || action === 'snapshot+ask') && snapshotFailed) {
-    if (policy === 'deny') return { level: 'deny', failedNone: false };
-    if (policy === 'none' && action === 'snapshot') return { level: 'snapshot', failedNone: true };
-    return { level: 'ask', failedNone: false };
+    if (policy === 'deny') return { level: 'deny', failedNone: false, fromSnapshotFail: true };
+    if (policy === 'none' && action === 'snapshot') return { level: 'snapshot', failedNone: true, fromSnapshotFail: false };
+    return { level: 'ask', failedNone: false, fromSnapshotFail: true };
   }
-  if (action === 'deny') return { level: 'deny', failedNone: false };
-  if (action === 'ask' || action === 'snapshot+ask') return { level: 'ask', failedNone: false };
-  if (action === 'snapshot') return { level: 'snapshot', failedNone: false };
-  return { level: 'none', failedNone: false };
+  if (action === 'deny') return { level: 'deny', failedNone: false, fromSnapshotFail: false };
+  if (action === 'ask' || action === 'snapshot+ask') return { level: 'ask', failedNone: false, fromSnapshotFail: false };
+  if (action === 'snapshot') return { level: 'snapshot', failedNone: false, fromSnapshotFail: false };
+  return { level: 'none', failedNone: false, fromSnapshotFail: false };
 }
 
 function customHit(rule: CustomRule, subject: Subject): Hit | null {
@@ -121,7 +131,7 @@ function finish(items: Found[], rules: RuleSet, ctx: DecideContext, tool: string
   }
   const best = active[0]?.level ?? 'none';
   if (best === 'none') return empty();
-  const reasons = active.map((item) => fill(item.message, item.hit, tool));
+  const reasons = active.map((item) => reasonOf(item, tool));
   const ruleIds = active.map((item) => item.id);
   const targets = pathsOf(active);
   if (best === 'deny') return { decision: 'deny', ruleIds, reasons, snapshotTargets: [], targets };
@@ -157,7 +167,16 @@ function considerBuiltin(rule: BuiltinRule, order: number, subject: Subject, ctx
     const hit = matcher.match(subject, ctx, rule.params);
     if (!hit) return;
     const policy = rule.onSnapshotFail ?? 'ask';
-    found.push({ id: rule.id, action: rule.action, onSnapshotFail: rule.onSnapshotFail, message: rule.message, hit, order, ...levelOf(rule.action, policy, snapshotFailed) });
+    found.push({
+      id: rule.id,
+      action: rule.action,
+      onSnapshotFail: rule.onSnapshotFail,
+      message: rule.message,
+      failMessage: rule.failMessage,
+      hit,
+      order,
+      ...levelOf(rule.action, policy, snapshotFailed),
+    });
   } catch {
     if (!rule.failClosed) return;
     found.push({
@@ -169,6 +188,7 @@ function considerBuiltin(rule: BuiltinRule, order: number, subject: Subject, ctx
       order,
       level: 'deny',
       failedNone: false,
+      fromSnapshotFail: false,
     });
   }
 }
@@ -181,6 +201,7 @@ function considerCustom(rule: CustomRule, index: number, subject: Subject, snaps
     id: rule.id,
     action: rule.action,
     message: rule.message,
+    failMessage: rule.failMessage,
     hit,
     order: 1000 + index,
     ...levelOf(rule.action, policy, snapshotFailed),
