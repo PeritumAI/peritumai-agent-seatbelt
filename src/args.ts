@@ -36,7 +36,7 @@ const value = (name: string): FlagDef => ({ name, takesValue: true });
 const tree: CommandDef[] = [
   {
     name: 'init',
-    flags: flags(bool('claude'), bool('cursor'), bool('user'), bool('yes'), bool('strict')),
+    flags: flags(bool('claude'), bool('cursor'), bool('user'), bool('yes'), bool('strict'), bool('force')),
     requiredPositionals: 0,
     maxPositionals: 0,
   },

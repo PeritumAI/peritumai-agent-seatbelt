@@ -2,6 +2,7 @@ import { claude } from './agents/claude.js';
 import { cursor } from './agents/cursor.js';
 import type { AgentAdapter } from './types.js';
 
+export { CLAUDE_CODE_MIN_VERSION, claudeCodeVersion } from './agents/claude-version.js';
 export { isBlackBoxHook, isSeatbeltHook, claudeHookEntry } from './agents/claude-settings.js';
 export { cursorHookCommand } from './agents/cursor-settings.js';
 export { formatRulesTest, rulesTestEvent } from './commands/rulestest.js';

@@ -7,7 +7,9 @@ import * as source from '../src/index.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const runtime = [
+  'CLAUDE_CODE_MIN_VERSION',
   'agents',
+  'claudeCodeVersion',
   'claudeHookEntry',
   'currentBranch',
   'cursorHookCommand',
@@ -47,6 +49,7 @@ const types = [
 describe('api surface', () => {
   it('snapshots the runtime export names', () => {
     expect(Object.keys(source).sort()).toEqual(runtime);
+    expect(source.CLAUDE_CODE_MIN_VERSION).toBe('2.1.139');
   });
 
   it('snapshots the type exports from the built declaration file', () => {
@@ -67,6 +70,12 @@ describe('api surface', () => {
   it('imports the built package the way Black Box will and decides a fixture', async () => {
     const dist = (await import(pathToFileURL(path.join(root, 'dist', 'index.js')).href)) as typeof source;
     expect(Object.keys(dist).sort()).toEqual(runtime);
+    expect(dist.CLAUDE_CODE_MIN_VERSION).toBe('2.1.139');
+    const lookedUp = await dist.claudeCodeVersion({
+      platform: 'linux',
+      run: async () => ({ stdout: '2.1.99', stderr: '' }),
+    });
+    expect(lookedUp).toEqual({ found: true, version: '2.1.99', ok: false });
     const rules = dist.loadRules({ projectRoot: root, userConfigDir: root });
     const decision = dist.decide(
       {

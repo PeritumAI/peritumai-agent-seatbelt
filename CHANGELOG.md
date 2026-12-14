@@ -18,6 +18,7 @@ First stable release. The public library API is frozen. Black Box can import thi
 
 ### Fixed
 
+- `init --claude` requires Claude Code 2.1.139 or later, and `status` prints that version. Exports `CLAUDE_CODE_MIN_VERSION` and `claudeCodeVersion`.
 - The CLI runs when Node starts it through a symlink or a Windows directory junction. npm starts the bin that way on macOS and Linux.
 - `rules test` treats `Bash`, `PowerShell`, and `Monitor` as shell commands, compared case-insensitively. Other tools still use a file path, and `mcp` is unchanged.
 - Cursor on Windows no longer loses backslash paths. A Delete is one `rm` argument, not a POSIX shell string. `beforeShellExecution` is parsed as PowerShell on Windows and as a POSIX shell elsewhere.

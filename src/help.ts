@@ -18,7 +18,7 @@ Commands:
 Options:
   --help      Show help
   --version   Show the version`,
-  init: `Usage: seatbelt init [--claude] [--cursor] [--user] [--yes] [--strict]
+  init: `Usage: seatbelt init [--claude] [--cursor] [--user] [--yes] [--strict] [--force]
 
 Add a pre-action hook so Seatbelt can stop the most dangerous commands before the agent runs them. Nothing leaves this computer.
 
@@ -26,7 +26,8 @@ Add a pre-action hook so Seatbelt can stop the most dangerous commands before th
   --cursor   Cursor shell, MCP, read, and Write/Delete hooks
   --user     User settings instead of the project
   --yes      Apply the hook changes without asking
-  --strict   Claude Code: onFailure block. Cursor: failClosed true. A crash or a timeout then stops the action.`,
+  --strict   Claude Code: onFailure block. Cursor: failClosed true. A crash or a timeout then stops the action.
+  --force    Write the Claude Code hook even when Claude Code is older than 2.1.139`,
   hook: `Usage: seatbelt hook <agent>
 
 Called by the agent. Not interactive. Prints a decision only when one is needed.`,

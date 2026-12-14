@@ -4,7 +4,9 @@ import * as api from '../../src/index.js';
 describe('public exports', () => {
   it('exports the library functions and nothing else', () => {
     expect(Object.keys(api).sort()).toEqual([
+      'CLAUDE_CODE_MIN_VERSION',
       'agents',
+      'claudeCodeVersion',
       'claudeHookEntry',
       'currentBranch',
       'cursorHookCommand',

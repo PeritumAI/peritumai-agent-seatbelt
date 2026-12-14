@@ -16,6 +16,10 @@ Production deploys ask. Force pushes to `main`, `master`, `production`, `prod`, 
 { "rules": { "SB-DEPLOY-PROD": { "action": "deny" } } }
 ```
 
+## Requirements
+
+Node.js 22 or later. Claude Code 2.1.139 or later. `init --claude` checks `claude --version`. An older Claude Code drops the hook arguments, so the brake silently does nothing. When `claude` is missing from PATH, init still installs and prints one note. `status` prints the version. The library exports `CLAUDE_CODE_MIN_VERSION` and `claudeCodeVersion`.
+
 ## What it stops
 
 The full table is generated from the rules file: [`docs/RULES.md`](docs/RULES.md) (`npm run docs:rules`).

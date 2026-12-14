@@ -61,6 +61,7 @@ describe('parseArgv', () => {
 
   it('accepts init --strict and rules list --json', () => {
     expect(parseArgv(['init', '--strict'])).toMatchObject({ ok: true, flags: { strict: true } });
+    expect(parseArgv(['init', '--force'])).toMatchObject({ ok: true, flags: { force: true } });
     expect(parseArgv(['rules', 'list', '--json'])).toMatchObject({
       ok: true,
       command: ['rules', 'list'],

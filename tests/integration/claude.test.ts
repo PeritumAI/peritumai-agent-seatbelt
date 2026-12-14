@@ -185,7 +185,7 @@ describe('claude init, status and uninstall', () => {
     expect(left).not.toContain(cli);
     expect(existsSync(path.join(packageRoot, '.claude'))).toBe(false);
     expect(existsSync(path.join(packageRoot, '.seatbelt'))).toBe(false);
-  });
+  }, 20_000);
 
   it('asks before writing, refuses loose JSON, and stops when Black Box is installed', () => {
     const cwd = project();
@@ -223,7 +223,7 @@ describe('claude init, status and uninstall', () => {
     expect(stopped.stdout).toContain('Black Box already includes Seatbelt');
     expect(readFileSync(userSettings, 'utf8')).toContain('@peritumai/blackbox');
     expect(readFileSync(userSettings, 'utf8')).not.toContain(cli);
-  });
+  }, 20_000);
 
   it('prints a loosened rule from the project file', () => {
     const cwd = project();
@@ -236,5 +236,6 @@ describe('claude init, status and uninstall', () => {
     expect(status.stdout).toContain('ask → allow');
     expect(status.stdout).toContain(file);
     expect(status.stdout).toContain('rules  1.0.0');
+    expect(status.stdout).toMatch(/claude code: (not found|\d+\.\d+\.\d+ \((ok|too old, need 2\.1\.139)\))/);
   });
 });

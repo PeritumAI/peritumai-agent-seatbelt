@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { planClaudeInstall, type HookPlan } from '../agents/claude-settings.js';
+import { claudeCodeVersion, missingClaudeNote, olderClaudeMessage } from '../agents/claude-version.js';
 import { planCursorInstall } from '../agents/cursor-settings.js';
 import { findProjectRoot } from '../engine/paths.js';
 import { unifiedDiff } from '../io/diff.js';
@@ -29,6 +30,7 @@ function flagsOf(flags: Record<string, string | true>) {
     user: flags.user === true,
     yes: flags.yes === true,
     strict: flags.strict === true,
+    force: flags.force === true,
   };
 }
 
@@ -37,11 +39,24 @@ function remember(projectRoot: string, plan: HookPlan): void {
   if (current !== undefined) rememberFile(projectRoot, plan.file, current);
 }
 
-export function runInit(flags: Record<string, string | true>, io: Stdio): number {
+export async function runInit(
+  flags: Record<string, string | true>,
+  io: Stdio,
+  deps?: Parameters<typeof claudeCodeVersion>[0],
+): Promise<number> {
   const chosen = flagsOf(flags);
   if (!chosen.claude && !chosen.cursor) {
     io.stderr.write('Seatbelt: pass --claude or --cursor to install a hook.\n');
     return 1;
+  }
+  if (chosen.claude) {
+    const version = await claudeCodeVersion(deps);
+    if (version.found && !version.ok) {
+      io.stderr.write(`${olderClaudeMessage(version.version)}\n`);
+      if (!chosen.force) return 1;
+    } else if (!version.found) {
+      io.stdout.write(`${missingClaudeNote()}\n`);
+    }
   }
   const projectRoot = findProjectRoot(io.cwd);
   const bin = runtimeBin();

@@ -1,5 +1,6 @@
 import os from 'node:os';
 import { claudeSettingsPath, seatbeltInstalled } from '../agents/claude-settings.js';
+import { claudeCodeVersion, claudeStatusText } from '../agents/claude-version.js';
 import { cursorHooksPath, cursorInstalled } from '../agents/cursor-settings.js';
 import { loadRules } from '../engine/config.js';
 import { findProjectRoot } from '../engine/paths.js';
@@ -52,7 +53,7 @@ function showFile(
   );
 }
 
-export function runStatus(io: Stdio): number {
+export async function runStatus(io: Stdio, deps?: Parameters<typeof claudeCodeVersion>[0]): Promise<number> {
   const color = shouldColor({ isTTY: io.isTTY, env: io.env });
   const projectRoot = findProjectRoot(io.cwd);
   const loaded = loadRules({ projectRoot });
@@ -76,6 +77,10 @@ export function runStatus(io: Stdio): number {
   if (readText(fingerprintPath(projectRoot)) !== undefined && !fingerprint) {
     line(io, color, '■', 'red', 'fingerprint  unreadable. Run seatbelt init again.');
   }
+  const version = await claudeCodeVersion(deps);
+  if (!version.found) line(io, color, '·', 'dim', claudeStatusText(version));
+  else if (version.ok) line(io, color, '✓', 'green', claudeStatusText(version));
+  else line(io, color, '■', 'red', claudeStatusText(version));
   line(io, color, '·', 'dim', `rules  ${loaded.rulesVersion}`);
   line(io, color, '·', 'dim', `last block  ${lastBlock(projectRoot)}`);
   for (const item of loaded.loosened) {
