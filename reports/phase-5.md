@@ -68,3 +68,9 @@ Tests: 233. Commit: `d5cd41253adf83c2ac0de10f15a6e09d4e2717a8`.
 `maskDeep` anchors a password assignment at the start of the name and scans it in one pass. The env-assignment extra had the same retry, so it uses that scan too. The entropy rule skips path and URL pieces shorter than 32 characters, and still masks a long key inside a URL. `rules test` leaves out the message line when the decision is allow and a snapshot would run. Version stays 1.0.0. No rule, decision, or parser behaviour changed.
 
 Tests: 248. On this machine the existing Cursor PowerShell integration test exceeds its 5s limit: `powershell.exe -NoProfile` alone takes about 4.6s, before Seatbelt runs. Commit: `ec286df0f72eae7c95af8d8faa8a6ff1bbd5300e`.
+
+## Review 2026-12-14
+
+`init --claude` checks Claude Code before it writes a hook. When that version is older than 2.1.139, init prints the warning, exits 1, and writes nothing. `--force` writes anyway and prints that same text. When `claude` is missing from PATH, init prints "Seatbelt needs Claude Code 2.1.139 or later." and continues. `status` prints `claude code: {version} (ok)`, `{version} (too old, need 2.1.139)`, or `not found`. New exports, still in 1.0.0: `CLAUDE_CODE_MIN_VERSION` and `claudeCodeVersion`. The hook entry stays exec form. No rule, decision, masking, or parser behaviour changed. On this machine the check reports 2.1.346 (ok), through `claude.cmd` because there is no `claude.exe`. The Claude init integration tests allow 20s, because each of those calls runs `claude --version`. No hooks were installed in this repository.
+
+Tests: 259. Commit: `464b603fe93439a09405e1069ede532f9513fca3`.
