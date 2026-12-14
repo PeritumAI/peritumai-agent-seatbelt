@@ -86,3 +86,9 @@ Tests: 278. Commit: `f73b81a4e6a05065a0680f1a4ab57f73a0440872`.
 The Cursor PowerShell integration test allows 30s. The status test that starts cmd.exe allows 20s; other init tests that start it already did. Version stays 1.0.0. No rule, decision, masking, or parser behaviour changed.
 
 Tests: 278. Commit: `0baa89d4e7a434764e644853e690f8c280864975`.
+
+## Review 2026-12-14d
+
+`isInside` resolves symlinks on native POSIX paths, on the root and on the target. The target is the real path of its nearest existing ancestor plus the part that does not exist yet. That runs when the lexical path already looks inside, so a symlink that points outside the project stays outside: `rm -rf proj/link/x` is SB-RM-OUTSIDE. A project reached through a symlink (macOS `/var`, a symlinked folder) stays inside. A realpath failure keeps the lexical answer. Windows-style paths stay lexical. Version 1.0.1. `CLAUDE_CODE_MIN_VERSION` is unchanged. Rule messages, masks, and action levels are unchanged.
+
+Tests: 283 passed, 2 skipped on Windows. Commit: `e09a88df14a5275fc8d58f8e1912962e607ea6ec`.
