@@ -74,3 +74,9 @@ Tests: 248. On this machine the existing Cursor PowerShell integration test exce
 `init --claude` checks Claude Code before it writes a hook. When that version is older than 2.1.139, init prints the warning, exits 1, and writes nothing. `--force` writes anyway and prints that same text. When `claude` is missing from PATH, init prints "Seatbelt needs Claude Code 2.1.139 or later." and continues. `status` prints `claude code: {version} (ok)`, `{version} (too old, need 2.1.139)`, or `not found`. New exports, still in 1.0.0: `CLAUDE_CODE_MIN_VERSION` and `claudeCodeVersion`. The hook entry stays exec form. No rule, decision, masking, or parser behaviour changed. On this machine the check reports 2.1.346 (ok), through `claude.cmd` because there is no `claude.exe`. The Claude init integration tests allow 20s, because each of those calls runs `claude --version`. No hooks were installed in this repository.
 
 Tests: 259. Commit: `464b603fe93439a09405e1069ede532f9513fca3`.
+
+## Review 2026-12-14b
+
+When a snapshot cannot be saved, `decide` uses that rule's `failMessage`, or "Black Box could not save {target} to the 7-day trash first." Ask adds "Nothing was copied. The user needs to confirm." Deny adds "Nothing was copied, so this is blocked." The saved-copy messages, the `onSnapshotFail: none` path, and the levels are unchanged. Custom rules may set `failMessage` with the same placeholders as `message`. Version stays 1.0.0.
+
+Tests: 278. Commit: `f73b81a4e6a05065a0680f1a4ab57f73a0440872`.
