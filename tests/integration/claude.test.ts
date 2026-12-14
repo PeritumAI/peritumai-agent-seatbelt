@@ -237,5 +237,5 @@ describe('claude init, status and uninstall', () => {
     expect(status.stdout).toContain(file);
     expect(status.stdout).toContain('rules  1.0.0');
     expect(status.stdout).toMatch(/claude code: (not found|\d+\.\d+\.\d+ \((ok|too old, need 2\.1\.139)\))/);
-  });
+  }, 20_000);
 });

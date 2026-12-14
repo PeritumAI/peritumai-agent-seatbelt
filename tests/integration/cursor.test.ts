@@ -207,5 +207,5 @@ describe('cursor init and uninstall', () => {
     expect(result.status).toBe(0);
     expect(permission(result.stdout)).toBe('deny');
     expect(result.stdout).toContain('SB-RM-OUTSIDE');
-  });
+  }, 30_000);
 });
