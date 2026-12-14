@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -74,7 +74,7 @@ function absoluteOn(p: string, win: boolean): boolean {
  * Uses path.relative so `/repo2` is not inside `/repo`.
  * Relative targets are resolved against `root`.
  */
-export function isInside(root: string, target: string): boolean {
+function lexicalInside(root: string, target: string): boolean {
   const rootWin = isWindowsPath(root);
   const lib = rootWin ? path.win32 : path.posix;
   const rootN = normalizeComparable(root, rootWin);
@@ -89,6 +89,68 @@ export function isInside(root: string, target: string): boolean {
   const first = rel.split(rootWin ? '\\' : '/')[0];
   if (first === '..' || lib.isAbsolute(rel)) return false;
   return true;
+}
+
+function nativePosix(root: string, target: string): boolean {
+  return !isWindowsPath(root) && !isWindowsPath(target);
+}
+
+function fsRealpath(file: string): string {
+  return realpathSync(file);
+}
+
+/** Real path of `target`, or of its nearest existing ancestor plus the missing tail. */
+function resolveExisting(target: string, realpath: (file: string) => string): string {
+  const missing: string[] = [];
+  let current = path.posix.normalize(target);
+  for (let guard = 0; guard < 256; guard += 1) {
+    try {
+      const found = realpath(current);
+      return missing.length === 0 ? found : path.posix.join(found, ...missing.reverse());
+    } catch {
+      const parent = path.posix.dirname(current);
+      if (parent === current) break;
+      missing.push(path.posix.basename(current));
+      current = parent;
+    }
+  }
+  throw new Error('realpath');
+}
+
+function resolvedInside(root: string, target: string, realpath: (file: string) => string): boolean | undefined {
+  const rootN = path.posix.normalize(root);
+  const targetN = path.posix.isAbsolute(target)
+    ? path.posix.normalize(target)
+    : path.posix.normalize(path.posix.join(rootN, target));
+  const realRoot = realpath(rootN);
+  const realTarget = resolveExisting(targetN, realpath);
+  if (isWindowsPath(realRoot) || isWindowsPath(realTarget)) return undefined;
+  if (!path.posix.isAbsolute(realRoot) || !path.posix.isAbsolute(realTarget)) return undefined;
+  return lexicalInside(realRoot, realTarget);
+}
+
+/**
+ * True when `target` is `root` or a path inside it.
+ * Relative targets are resolved against `root`.
+ * On a native POSIX path, symlinks are resolved on both sides. The target uses
+ * its nearest existing ancestor plus the path that does not exist yet, so a
+ * symlink inside the root that points outside stays outside. A realpath failure
+ * keeps the lexical answer. Windows-style paths stay lexical.
+ * Tests pass `deps.realpath`.
+ */
+export function isInside(
+  root: string,
+  target: string,
+  deps?: { realpath?: (file: string) => string },
+): boolean {
+  const plain = lexicalInside(root, target);
+  if (!nativePosix(root, target)) return plain;
+  try {
+    const resolved = resolvedInside(root, target, deps?.realpath ?? fsRealpath);
+    return resolved === undefined ? plain : resolved;
+  } catch {
+    return plain;
+  }
 }
 
 export function seatbeltDir(projectRoot: string): string {

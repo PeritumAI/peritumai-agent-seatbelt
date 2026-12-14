@@ -63,6 +63,69 @@ describe('isInside', () => {
     expect(isInside('//server/share', '//server/share/a')).toBe(true);
     expect(isInside('C:\\repo', 'src')).toBe(true);
   });
+
+  it('treats macOS /var and /private/var as the same project', () => {
+    const realpath = (file: string): string => {
+      const norm = path.posix.normalize(file);
+      if (norm.endsWith('/..somefolder') || norm.endsWith('/my file.txt')) throw new Error('ENOENT');
+      if (norm === '/var' || norm.startsWith('/var/')) return `/private${norm}`;
+      if (norm === '/' || norm.startsWith('/private/')) return norm;
+      throw new Error(`ENOENT ${norm}`);
+    };
+    expect(
+      isInside('/private/var/folders/ab/seatbelt-claude-1', '/var/folders/ab/seatbelt-claude-1/..somefolder', {
+        realpath,
+      }),
+    ).toBe(true);
+    expect(
+      isInside('/private/var/folders/ab/seatbelt-cursor-1', '/var/folders/ab/seatbelt-cursor-1/my file.txt', {
+        realpath,
+      }),
+    ).toBe(true);
+  });
+
+  it('keeps the lexical answer when realpath fails', () => {
+    const realpath = (): string => {
+      throw new Error('EACCES');
+    };
+    expect(isInside('/private/var/proj', '/var/proj/file', { realpath })).toBe(false);
+    expect(isInside('/proj', '/proj/src', { realpath })).toBe(true);
+  });
+
+  it('does not resolve Windows-style paths', () => {
+    let calls = 0;
+    const realpath = (): string => {
+      calls += 1;
+      return '/repo';
+    };
+    expect(isInside('C:\\repo', 'C:\\repo\\src', { realpath })).toBe(true);
+    expect(isInside('C:\\repo', 'C:\\repo2', { realpath })).toBe(false);
+    expect(isInside('\\\\server\\share', '\\\\server\\share\\a', { realpath })).toBe(true);
+    expect(calls).toBe(0);
+  });
+
+  it('counts a symlink that points outside as outside, and a missing inside file as inside', () => {
+    const realpath = (file: string): string => {
+      const norm = path.posix.normalize(file);
+      if (norm === '/proj/link') return '/tmp/elsewhere';
+      if (norm === '/proj' || norm === '/proj/src') return norm;
+      throw new Error('ENOENT');
+    };
+    expect(isInside('/proj', '/proj/link/x', { realpath })).toBe(false);
+    expect(isInside('/proj', '/proj/src/new.ts', { realpath })).toBe(true);
+  });
+
+  it('follows the target symlink, not only the project root', () => {
+    const realpath = (file: string): string => {
+      const norm = path.posix.normalize(file);
+      if (norm === '/var/folders/proj/link/x') throw new Error('ENOENT');
+      if (norm === '/var/folders/proj/link') return '/tmp/elsewhere';
+      if (norm === '/var' || norm.startsWith('/var/')) return `/private${norm}`;
+      if (norm === '/' || norm.startsWith('/private/')) return norm;
+      throw new Error('ENOENT');
+    };
+    expect(isInside('/private/var/folders/proj', '/var/folders/proj/link/x', { realpath })).toBe(false);
+  });
 });
 
 describe('project and user locations', () => {

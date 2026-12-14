@@ -73,10 +73,10 @@ describe('seatbelt cli', () => {
     expect(version.stdout.trim()).toBe(pkg.version);
   });
 
-  it('prints 1.0.0 when the built cli is started through a link', () => {
+  it('prints 1.0.1 when the built cli is started through a link', () => {
     const result = runLinked(['--version'], fresh());
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim()).toBe('1.0.0');
+    expect(result.stdout.trim()).toBe('1.0.1');
     expect(result.stderr).toBe('');
   });
 
