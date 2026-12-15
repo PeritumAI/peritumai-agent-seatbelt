@@ -2,8 +2,6 @@
 
 A seatbelt for AI coding agents: blocks the commands you'd never want an agent to run.
 
-**Demo (20 seconds):** GIF coming before launch — an agent runs `rm -rf ~` and Seatbelt blocks it.
-
 ```bash
 npx @peritumai/seatbelt init --claude
 ```
