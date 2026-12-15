@@ -30,3 +30,7 @@ Example `seatbelt rules test "rm -rf ~/projects"`:
   target   /home/dev/projects  (outside /home/dev/projects/app)
   message  Seatbelt rule SB-RM-OUTSIDE: deleting files outside the project is blocked. Ask the user to do it themselves if it's really needed.
 ```
+
+
+## No status, dates or promises in public text (owner rule, 2026-12-15)
+README, app screens, store and website copy describe the product **as it is when someone reads it**. Never write "not on npm yet", "coming soon", "coming in <month>", "GIF coming before launch", "beta until …" or any release date or promise. Text like that goes stale on launch day and costs a release to fix. Unreleased status lives only in the internal tracker (`peritumai-12x12/STARTER-KITS.md`) and in `reports/`. A CHANGELOG entry with a date is fine, because it is history.
