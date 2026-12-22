@@ -25,7 +25,7 @@ The full table is generated from the rules file: [`docs/RULES.md`](docs/RULES.md
 | | Examples |
 |---|---|
 | Blocked | `rm -rf` outside the project or of `/` and your home folder, force push to main, `terraform destroy`, `DROP DATABASE`, format a disk, edits to the hook settings |
-| Asked | production deploy (`vercel --prod`), force push to another branch, `curl \| sh`, reading `.env`, a destructive MCP tool, publishing a package |
+| Asked | production deploy (`vercel --prod`), force push to another branch, `curl \| sh`, opening `.env` with the agent's file-reading tool, a destructive MCP tool, publishing a package |
 | Left alone | ordinary commands such as `git status`, `npm test`, and deletes inside the project (Black Box can snapshot those) |
 
 ## Cursor
@@ -43,6 +43,15 @@ Project rules live in `.seatbelt/config.json`, which is safe to commit. User rul
 ## Limits
 
 Seatbelt checks the commands and file actions an agent reports through its hooks. It catches common dangerous patterns, not every possible one, and it can't stop actions the agent takes outside its hooks. For a record of everything the agent did and a 7-day trash, use PeritumAI Agent Black Box.
+
+A command is also checked when something stands in front of it: `NAME=value`, `sudo`, `env`, `wsl`, `su -c`, `bash -c`, a subshell, or `if … then`.
+
+Not covered:
+
+- Shell commands that read a secrets file, such as `cat .env`. Seatbelt asks when the agent's file-reading tool opens the file, or when a command names a secrets file and a network tool together.
+- A command inside a quoted `"$(…)"`, a script file, a PowerShell `{ … }` block, or text piped into a shell from anything other than a download or `base64 -d`.
+- A command that runs somewhere else, through `ssh` or `docker run`.
+- Removing a whole WSL distribution with `wsl --unregister`.
 
 ## Privacy
 

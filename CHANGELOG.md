@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3]
+
+### Fixed
+
+- A dangerous command was not recognised with a variable assignment in front of it (`FOO=1 rm -rf /`) or when it ran through `wsl` (`wsl rm -rf /`). Both are now checked like the plain command, for every shell rule, including `wsl` options, several assignments in a row, and combinations with `sudo`, `env`, and `bash -c`.
+- The same gap is closed for other programs that run a command for you (`exec`, `setsid`, `busybox`, `chroot`, `flock`, `stdbuf`, `ionice`, `strace`, `watch`, `su -c`, `runuser`, `env -S`, `env -C`, and in cmd `call`, `start`, and `@`), for `ksh`, `mksh`, `ash`, and `fish` with `-c`, for subshells `( … )` and groups `{ … }`, and after `!`, `if`, `then`, `else`, `while`, `until`, and `do`.
+- On Windows, a path such as `/mnt/c/project` is read as drive `C:`, so a delete inside the project through `wsl` is not blocked as outside it.
+
+### Changed
+
+- The README says what is asked about secrets files: the agent's file-reading tool opening one. A shell command that reads one, such as `cat .env`, is not caught.
+
+The public API stays the same.
+
 ## [1.0.2] - 2026-12-15
 
 ### Changed – README: removed the placeholder demo line.

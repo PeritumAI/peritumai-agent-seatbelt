@@ -1,4 +1,5 @@
 import type { ShellKind } from './shelltoken.js';
+import { afterAssignments, innerCommand, isKeyword, wrapperName } from './shellwrap.js';
 
 const FAMILIES: Record<string, 'delete' | 'move' | 'copy' | 'write'> = {
   rm: 'delete',
@@ -19,13 +20,7 @@ const FAMILIES: Record<string, 'delete' | 'move' | 'copy' | 'write'> = {
   'out-file': 'write',
 };
 
-const PREFIXES = new Set(['sudo', 'env', 'nohup', 'time', 'command', 'builtin', 'nice', 'timeout', 'xargs']);
-const SUDO_SHORT = new Set(['u', 'g', 'p', 'C', 'D', 'R', 'T', 'h', 'U']);
-const SUDO_LONG = new Set([
-  'user', 'group', 'prompt', 'close-from', 'chdir', 'chroot', 'command-timeout', 'host', 'other-user', 'role',
-]);
-const XARGS_SHORT = new Set(['a', 'E', 'e', 'I', 'i', 'L', 'l', 'n', 'P', 's', 'd']);
-const XARGS_LONG = new Set(['arg-file', 'eof', 'replace', 'max-lines', 'max-args', 'max-procs', 'max-chars', 'delimiter']);
+const POSIX_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'mksh', 'ash', 'fish']);
 
 export type ProgramFamily = 'delete' | 'move' | 'copy' | 'write';
 
@@ -44,114 +39,35 @@ export interface Unwrapped {
   prefixes: string[];
 }
 
-function afterFlags(
-  args: string[],
-  takesShort: Set<string>,
-  takesLong: Set<string>,
-): number {
-  let i = 0;
-  while (i < args.length) {
-    const arg = args[i] ?? '';
-    if (arg === '--') return i + 1;
-    if (arg.startsWith('--')) {
-      const eq = arg.indexOf('=');
-      const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
-      i += takesLong.has(name) && eq === -1 ? 2 : 1;
-      continue;
-    }
-    if (arg.startsWith('-') && arg !== '-') {
-      const last = arg.charAt(arg.length - 1);
-      i += takesShort.has(last) && arg.length === 2 ? 2 : 1;
-      continue;
-    }
-    break;
-  }
-  return i;
-}
-
-function take(args: string[], index: number): { program: string; args: string[] } | undefined {
-  const program = args[index];
-  if (program === undefined) return undefined;
-  return { program, args: args.slice(index + 1) };
-}
-
-function consume(name: string, args: string[]): { program: string; args: string[] } | undefined {
-  if (name === 'sudo') return take(args, afterFlags(args, SUDO_SHORT, SUDO_LONG));
-  if (name === 'env') {
-    let i = 0;
-    while (i < args.length) {
-      const arg = args[i] ?? '';
-      if (arg === '--') {
-        i += 1;
-        break;
-      }
-      if (arg === '-u' || arg === '--unset') {
-        i += 2;
-        continue;
-      }
-      if (arg.startsWith('--unset=') || (arg.startsWith('-') && !arg.includes('='))) {
-        i += 1;
-        continue;
-      }
-      if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg)) {
-        i += 1;
-        continue;
-      }
-      break;
-    }
-    return take(args, i);
-  }
-  if (name === 'xargs') return take(args, afterFlags(args, XARGS_SHORT, XARGS_LONG));
-  if (name === 'timeout') {
-    let i = afterFlags(args, new Set(['k', 's']), new Set(['kill-after', 'signal']));
-    if (!/^(\d+(\.\d+)?)([smhd])?$/.test(args[i] ?? '')) return undefined;
-    i += 1;
-    return take(args, i);
-  }
-  if (name === 'nice') {
-    let i = 0;
-    while (i < args.length) {
-      const arg = args[i] ?? '';
-      if (arg === '--') {
-        i += 1;
-        break;
-      }
-      if (arg === '-n' || arg === '--adjustment') {
-        i += 2;
-        continue;
-      }
-      if (arg.startsWith('-')) {
-        i += 1;
-        continue;
-      }
-      break;
-    }
-    return take(args, i);
-  }
-  if (name === 'command') {
-    if (args.includes('-v') || args.includes('-V')) return undefined;
-    return take(args, afterFlags(args, new Set(), new Set()));
-  }
-  if (name === 'builtin') return take(args, args[0] === '--' ? 1 : 0);
-  if (name === 'time' || name === 'nohup') return take(args, afterFlags(args, new Set(), new Set()));
-  return undefined;
-}
-
+/**
+ * Strip what stands in front of a command: `NAME=value`, shell keywords and wrapper programs.
+ * Only wrapper programs are reported in `prefixes`.
+ */
 export function unwrap(words: string[]): Unwrapped | undefined {
   if (words.length === 0) return undefined;
-  let program = words[0] ?? '';
-  let args = words.slice(1);
+  let rest = words;
+  let grouped = false;
   const prefixes: string[] = [];
   for (;;) {
-    const name = normalizeProgram(program);
-    if (!PREFIXES.has(name)) break;
-    const next = consume(name, args);
-    if (!next) break;
+    const at = afterAssignments(rest);
+    if (at > 0 && at < rest.length) rest = rest.slice(at);
+    const word = rest[0] ?? '';
+    if (isKeyword(word) && rest.length > 1) {
+      grouped ||= word === '{';
+      rest = rest.slice(1);
+      continue;
+    }
+    // cmd: `@del` runs `del` without echoing it.
+    const name = wrapperName(normalizeProgram(word.replace(/^@(?=\w)/, '')));
+    const inner = innerCommand(name, rest.slice(1));
+    if (!inner) {
+      const args = rest.slice(1);
+      if (grouped && args.at(-1) === '}') args.pop();
+      return { program: name, args, prefixes };
+    }
     prefixes.push(name);
-    program = next.program;
-    args = next.args;
+    rest = [inner.program, ...inner.args];
   }
-  return { program: normalizeProgram(program), args, prefixes };
 }
 
 function scriptAfter(args: string[], names: Set<string>): string | undefined {
@@ -167,7 +83,7 @@ function scriptAfter(args: string[], names: Set<string>): string | undefined {
 
 export function nestedScript(program: string, args: string[]): { script: string; shell: ShellKind } | undefined {
   const name = normalizeProgram(program);
-  if (name === 'bash' || name === 'sh' || name === 'zsh' || name === 'dash') {
+  if (POSIX_SHELLS.has(name)) {
     for (let i = 0; i < args.length; i += 1) {
       const arg = args[i] ?? '';
       if (arg === '-c' || /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg)) {

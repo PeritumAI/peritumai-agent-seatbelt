@@ -70,6 +70,9 @@ export function toAbsolute(raw: string, ctx: LocateCtx): string {
   const text = expanded.replace(/\\/g, '/');
   const rootWin = winAbs(ctx.projectRoot);
   if ((text.startsWith('/') || text === '/') && !rootWin) return path.posix.normalize(text);
+  // WSL shows drive C as /mnt/c.
+  const mounted = rootWin && !raw.includes('\\') ? /^\/mnt\/([a-z])(\/.*)?$/i.exec(text) : null;
+  if (mounted?.[1]) return path.win32.normalize(`${mounted[1].toUpperCase()}:${mounted[2] ?? '/'}`);
   const lib = rootWin ? path.win32 : path.posix;
   const cwd = rootWin ? ctx.projectRoot && winAbs(ctx.cwd) ? ctx.cwd : ctx.cwd : ctx.cwd.replace(/\\/g, '/');
   if (lib.isAbsolute(text)) return lib.normalize(text);

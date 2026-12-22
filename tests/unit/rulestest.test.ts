@@ -111,6 +111,6 @@ describe('main module', () => {
       stderr: { write() {} },
     });
     expect(code).toBe(0);
-    expect(out).toBe('1.0.2\n');
+    expect(out).toBe('1.0.3\n');
   });
 });

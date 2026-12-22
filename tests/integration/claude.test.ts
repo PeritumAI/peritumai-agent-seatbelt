@@ -112,6 +112,17 @@ describe('claude hook', () => {
     expect(rows.some((row) => row.ruleIds?.includes('SB-DEPLOY-PROD'))).toBe(true);
   }, 30_000);
 
+  it('denies a delete hidden behind an assignment or wsl', () => {
+    const cwd = project();
+    for (const command of ['FOO=1 rm -rf /', 'wsl rm -rf /', "wsl -d Ubuntu -- bash -c 'A=1 rm -rf /'"]) {
+      const input = JSON.stringify({ session_id: 'x', cwd, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+      const result = run(['hook', 'claude'], cwd, input);
+      expect(result.status, command).toBe(0);
+      expect(decisionOf(result.stdout), command).toContain('deny');
+      expect(decisionOf(result.stdout), command).toContain('SB-RM-ROOT');
+    }
+  });
+
   it('exits 0 when stdin never closes', async () => {
     const cwd = project();
     const child = spawn(process.execPath, [cli, 'hook', 'claude'], {

@@ -1,4 +1,5 @@
 import { expandUserPath } from './paths.js';
+import { stripSubshells } from './shellgroup.js';
 import { nestedScript, programFamily, unwrap } from './shellunwrap.js';
 import { tokenize, type Segment, type ShellKind, type Token } from './shelltoken.js';
 
@@ -112,7 +113,7 @@ function parseAt(command: string, shell: ShellKind, depth: number): ParsedComman
   if (depth > MAX_DEPTH) return { commands: [], pipes: [], unparseable: 'nested command too deep' };
   const tokenized = tokenize(command, shell);
   if (tokenized.unparseable) return { commands: [], pipes: [], unparseable: tokenized.unparseable };
-  const split = splitCommands(tokenized.tokens);
+  const split = splitCommands(shell === 'posix' ? stripSubshells(tokenized.tokens) : tokenized.tokens);
   const commands: SimpleCommand[] = [];
   const pipes: [number, number][] = [];
   let unparseable = split.unparseable;

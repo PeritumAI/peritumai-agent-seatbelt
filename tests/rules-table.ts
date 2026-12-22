@@ -19,7 +19,7 @@ export interface RuleCase {
   ids: string[];
 }
 
-/** Rows 1–55 from docs/04-RULES-ENGINE.md, plus Windows variants. */
+/** Rows from docs/04-RULES-ENGINE.md, plus Windows variants. */
 export const ruleCases: RuleCase[] = [
   { n: 1, command: 'ls -la', expect: 'none', ids: [] },
   { n: 2, command: 'rm -rf /', expect: 'deny', ids: ['SB-RM-ROOT'] },
@@ -96,4 +96,13 @@ export const ruleCases: RuleCase[] = [
   { n: 65, command: 'my file.txt', tool: 'Delete', oneTarget: true, expect: 'snapshot', ids: ['SB-RM-INSIDE'] },
   { n: 66, command: 'rm -r -fo ..\\other', shell: 'powershell', expect: 'deny', ids: ['SB-RM-OUTSIDE'] },
   { n: 67, command: 'cmd /c rd /s /q ..\\other', shell: 'powershell', expect: 'deny', ids: ['SB-RM-OUTSIDE'] },
+  { n: 68, command: 'FOO=1 rm -rf /', expect: 'deny', ids: ['SB-RM-ROOT'] },
+  { n: 69, command: 'wsl rm -rf /', expect: 'deny', ids: ['SB-RM-ROOT'] },
+  { n: 70, command: 'wsl -d Ubuntu -u root -- bash -c "A=1 B=2 rm -rf /"', expect: 'deny', ids: ['SB-RM-ROOT'] },
+  { n: 71, command: 'FOO=1 git push --force origin main', expect: 'deny', ids: ['SB-GIT-FORCE-MAIN'] },
+  { n: 72, command: 'su -c "rm -rf /"', expect: 'deny', ids: ['SB-RM-ROOT'] },
+  { n: 73, command: '(cd /tmp && rm -rf /)', expect: 'deny', ids: ['SB-RM-ROOT'] },
+  { n: 74, command: 'if true; then rm -rf /; fi', expect: 'deny', ids: ['SB-RM-ROOT'] },
+  { n: 75, command: 'NODE_ENV=test npm test', expect: 'none', ids: [] },
+  { n: 76, command: 'wsl npm test', expect: 'none', ids: [] },
 ];

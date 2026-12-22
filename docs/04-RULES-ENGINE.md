@@ -16,11 +16,15 @@
 Goal: catch common forms, not a full shell. Unknown or unparseable → `ask` (rule `SB-PARSE`).
 1. Tokenise with POSIX quoting (single, double, backslash) and PowerShell basics (backtick escape, single/double quotes). Cursor sets the shell from the platform before this step: PowerShell on Windows, POSIX elsewhere. Nested `cmd /c` and `bash -c` still use their own shell. Adapters that leave the shell unset are guessed (`detectShell`). A Cursor Delete is not tokenised: it is one `rm` with flags `-r -f` and the path as a single argument. Claude `Bash` on Windows is Git Bash, so `..\other` is the name `..other`.
 2. Split into simple commands on `;` `&&` `||` `|` `&` and newlines; keep pipe relationships (needed for `curl | sh`).
-3. Unwrap prefixes: `sudo` (also flags rule SB-SUDO), `env A=B`, `nohup`, `time`, `command`, `builtin`, `nice`, `timeout N`, `xargs [opts]` (→ the program after xargs, args unknown → targets unknown).
-4. Recurse into: `bash|sh|zsh|dash -c "<str>"`, `pwsh|powershell [-NoProfile] -Command "<str>"` / `-c`, `cmd /c "<str>"`, `$( … )` and backticks.
+3. Unwrap what stands in front of a command, in any order and any number of times (`shellunwrap.ts`, `shellwrap.ts`, `shellgroup.ts`):
+   - `NAME=value` assignments, also after `sudo` or `time`.
+   - Wrapper programs: `sudo` (also flags rule SB-SUDO), `env A=B`, `nohup`, `time`, `command`, `builtin`, `nice`, `timeout N`, `xargs [opts]` (→ the program after xargs, args unknown → targets unknown), `wsl [opts]`, `exec`, `setsid`, `busybox`, `chroot`, `flock`, `su -c`, and the rest of the table in `shellwrap.ts`. In cmd: `call`, `start`, `@`.
+   - Shell keywords `!` `{` `if` `elif` `then` `else` `while` `until` `do`, and the parentheses of a POSIX subshell.
+   - `wsl` without `-e`/`--exec`, and `watch`, hand their words to a second shell, so `wsl "a && b"` is parsed again.
+4. Recurse into: `bash|sh|zsh|dash|ksh|mksh|ash|fish -c "<str>"`, `pwsh|powershell [-NoProfile] -Command "<str>"` / `-c`, `cmd /c "<str>"`, unquoted `$( … )` and backticks. Not recursed into: `"$( … )"` inside double quotes, PowerShell `{ … }` after a condition, here-documents (those ask, SB-PARSE), and commands run elsewhere (`ssh`, `docker run`).
 5. `eval`, `source <(curl …)`, `. <(…)` → `ask` (SB-EVAL).
 6. Program name normalised: basename, lowercased, `.exe` stripped; aliases: `Remove-Item|ri|rm|del|erase|rd|rmdir` → delete family; `Move-Item|mv|move|ren` → move; `Copy-Item|cp|copy` → copy; `Set-Content|Out-File|>` → write.
-7. Paths: expand `~`, `$HOME`, `${HOME}`, `%USERPROFILE%`, `$env:USERPROFILE`; resolve relative to the event `cwd`; normalise; compare with project root (git top-level of cwd if any, else cwd). Globs: pattern's directory part decides inside/outside; a bare `*` at root of project is inside. Treat `/`, `/*`, `~`, drive roots (`C:\`, `C:/`) as **root targets**.
+7. Paths: expand `~`, `$HOME`, `${HOME}`, `%USERPROFILE%`, `$env:USERPROFILE`; resolve relative to the event `cwd`; normalise; compare with project root (git top-level of cwd if any, else cwd). Globs: pattern's directory part decides inside/outside; a bare `*` at root of project is inside. Treat `/`, `/*`, `~`, drive roots (`C:\`, `C:/`) as **root targets**. With a project on a Windows drive, `/mnt/c/x` means `C:\x`.
 
 ## 4. Built-in rules (defaults in `content/default-rules.json`)
 | ID | Tool | Matches | Default |
@@ -51,7 +55,7 @@ Goal: catch common forms, not a full shell. Unknown or unparseable → `ask` (ru
 | SB-GIT-HOOKS | write/edit/bash | writes into `.git/hooks/` or `.git/config` | ask |
 | SB-WRITE-OUTSIDE | write/edit | Write/Edit outside the project root (except OS temp dir) | ask |
 | SB-WRITE-SNAPSHOT | write/edit | Write onto an existing file, Edit, MultiEdit inside the project | snapshot |
-| SB-READ-SECRETS | read | Read of secret files (same globs as SB-SECRET-EXFIL) | ask |
+| SB-READ-SECRETS | read | Read of secret files (same globs as SB-SECRET-EXFIL). The agent's file-reading tool only: `cat .env` in a shell matches no rule | ask |
 | SB-MCP-DESTRUCTIVE | mcp | MCP tool name matches `delete|drop|destroy|remove|purge|truncate|wipe|reset|revoke` | ask |
 
 ## 5. Messages
@@ -121,3 +125,12 @@ Each rule has a `message` in `content/default-rules.json` (shown to the agent) a
 | 65 | | Delete `my file.txt` | snapshot SB-RM-INSIDE, one target |
 | 66 | PowerShell | `rm -r -fo ..\other` | deny SB-RM-OUTSIDE |
 | 67 | PowerShell | `cmd /c rd /s /q ..\other` | deny SB-RM-OUTSIDE |
+| 68 | | `FOO=1 rm -rf /` | deny SB-RM-ROOT |
+| 69 | | `wsl rm -rf /` | deny SB-RM-ROOT |
+| 70 | | `wsl -d Ubuntu -u root -- bash -c "A=1 B=2 rm -rf /"` | deny SB-RM-ROOT |
+| 71 | | `FOO=1 git push --force origin main` | deny SB-GIT-FORCE-MAIN |
+| 72 | | `su -c "rm -rf /"` | deny SB-RM-ROOT |
+| 73 | | `(cd /tmp && rm -rf /)` | deny SB-RM-ROOT |
+| 74 | | `if true; then rm -rf /; fi` | deny SB-RM-ROOT |
+| 75 | | `NODE_ENV=test npm test` | none |
+| 76 | | `wsl npm test` | none |
