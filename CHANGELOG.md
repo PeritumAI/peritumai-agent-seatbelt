@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The README says what is asked about secrets files: the agent's file-reading tool opening one. A shell command that reads one, such as `cat .env`, is not caught.
 
+### Added
+
+- `SECURITY.md` says how to report a security problem. The README says who decides.
+
 The public API stays the same.
 
 ## [1.0.2] - 2026-12-15

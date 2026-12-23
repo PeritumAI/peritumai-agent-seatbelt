@@ -100,6 +100,10 @@ A new rule needs a new row in the rules test table. A new agent needs an adapter
 
 False block, bug, and new-agent reports have issue templates in `.github/ISSUE_TEMPLATE/`.
 
+## Who decides
+
+Danilo Stojković maintains this project and makes the final decisions. Suggestions and new rules are discussed in public GitHub issues. Anyone can open a pull request. Security reports follow [`SECURITY.md`](SECURITY.md).
+
 ## Licence
 
 Apache-2.0. By PeritumAI.
